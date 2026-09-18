@@ -41,6 +41,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\cafedebug.backend.application\cafedebug.backend.application.csproj" />
+    <ProjectReference Include="..\..\src\cafedebug-backend.api\cafedebug-backend.api.csproj" />
+    <ProjectReference Include="..\..\src\cafedebug-backend.infrastructure\cafedebug-backend.infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
