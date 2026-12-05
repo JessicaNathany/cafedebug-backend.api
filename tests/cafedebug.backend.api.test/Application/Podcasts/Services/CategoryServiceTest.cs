@@ -3,6 +3,7 @@ using cafedebug.backend.api.test.Shared.Mocks.Podcasts;
 using cafedebug.backend.api.test.Shared.Setups.Podcasts;
 using cafedebug.backend.api.test.Shared.Verifications.Podcasts;
 using cafedebug.backend.application.Podcasts.Services;
+using cafedebug.backend.application.Common.Interfaces;
 using cafedebug_backend.domain.Podcasts;
 using cafedebug_backend.domain.Podcasts.Repositories;
 using cafedebug_backend.domain.Shared.Errors;
@@ -26,7 +27,7 @@ public class CategoryServiceTest : BaseTest
 
         var categoryRepository = new Mock<ICategoryRepository>();
 
-        _categoryService = new CategoryService(categoryRepository.Object);
+        _categoryService = new CategoryService(categoryRepository.Object, Mock.Of<ICacheService>());
         _categoryRepositoryMockSetup = new CategoryRepositoryMockSetup(categoryRepository);
         _categoryVerifications = new CategoryRepositoryVerifications(categoryRepository);
     }

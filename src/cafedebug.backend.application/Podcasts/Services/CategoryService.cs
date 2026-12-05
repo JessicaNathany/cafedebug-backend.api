@@ -4,6 +4,7 @@ using cafedebug.backend.application.Podcasts.DTOs.Requests;
 using cafedebug.backend.application.Podcasts.DTOs.Responses;
 using cafedebug.backend.application.Podcasts.Interfaces.Categories;
 using cafedebug_backend.domain.Banners;
+using cafedebug.backend.application.Common.Interfaces;
 using cafedebug_backend.domain.Podcasts.Errors;
 using cafedebug_backend.domain.Podcasts.Repositories;
 using cafedebug_backend.domain.Shared;
@@ -13,13 +14,13 @@ namespace cafedebug.backend.application.Podcasts.Services;
 /// <summary>
 /// Service responsible for managing categories, including creation, updating, deletion, and retrieval operations.
 /// </summary>
-public class CategoryService(ICategoryRepository categoryRepository) : ICategoryService
+public class CategoryService(ICategoryRepository categoryRepository, ICacheService cacheService) : ICategoryService
 {
     public async Task<Result<CategoryResponse>> CreateAsync(CategoryRequest request)
     {
         var category = request.ToCategory();
 
-        var exists = await categoryRepository.AnyAsync(e => e.Name == category.Name);
+        var exists = await categoryRepository.AnyAsync(e => e.Name == category.Name || e.Key == category.Key);
 
         if (exists)
             return Result.Failure<CategoryResponse>(CategoryError.AlreadyExists(request.Name));
@@ -39,6 +40,7 @@ public class CategoryService(ICategoryRepository categoryRepository) : ICategory
         category.Update(request.Name);
 
         await categoryRepository.UpdateAsync(category);
+        await cacheService.RemoveByTagAsync(EpisodeService.CacheTag);
 
         var response = MappingConfig.ToCategory(category);
         return Result.Success(response);
@@ -52,6 +54,7 @@ public class CategoryService(ICategoryRepository categoryRepository) : ICategory
             return Result.Failure<Banner>(CategoryError.NotFound(id));
 
         await categoryRepository.DeleteAsync(category);
+        await cacheService.RemoveByTagAsync(EpisodeService.CacheTag);
         return Result.Success();
     }
 

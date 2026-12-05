@@ -152,6 +152,14 @@ Record the PR check/run URL, main CI URL, commit SHA, Railway deployment ID/stat
 
 `/health/ready` checks database connectivity and an episode query. `/health/live` checks process liveness only. Railway health checks gate activation; they are not continuous uptime monitoring. Do not change the gate to liveness to hide a readiness failure. Inspect logs, configuration, and database availability instead.
 
+## Public episode catalog schema rollout
+
+Use migration `001-public-episode-catalog` in the companion devstack repository under `database/mysql/cafedebugdb/migrations/`. Follow its expand, verified media backfill, and enforcement runbook against a restored copy of the target MySQL database before scheduling production. Production needs an approved online migration procedure if the existing `FULLTEXT` index prevents `LOCK=NONE`. The runbook's write-blocking variant is for disposable or backed-up local databases.
+
+Coordinate the backend and admin editor releases. The new admin writer requires a direct audio URL and positive duration for new episodes. Pause legacy catalog writes during final catch-up and enforcement, then release the updated writer and editor before resuming writes. Verify the migration gate before deploying the backend because it reads the new columns in both public and admin queries.
+
+After rollout, smoke-test creating and editing an episode, the numeric redirect to its canonical slug, category filtering, accent-insensitive search, and audio playback.
+
 ## Rollback
 
 Use the Railway service deployment history to roll back to a previously successful deployment. Record its commit SHA and deployment ID, verify readiness, and confirm the public endpoint. If the previous deployment is outside Railway's rollback retention, revert the faulty commit through a reviewed PR and let CI and autodeploy run normally.

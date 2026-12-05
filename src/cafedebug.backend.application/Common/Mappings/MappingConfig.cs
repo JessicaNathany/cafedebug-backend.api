@@ -40,12 +40,59 @@ public static class MappingConfig
             UpdatedAt = episode.UpdatedAt,
             CreatedAt = episode.CreatedAt,
             Status = episode.Status,
+            Slug = episode.Slug,
+            DurationSeconds = episode.DurationSeconds,
+            AudioUrl = episode.AudioUrl,
+            Guest = episode.Guest.ToGuestResponse(),
             Number = episode.Number,
             Category = episode.Category.ToCategory(),
             Views = episode.Views,
             Likes = episode.Likes
         };
     }
+
+    public static PublicEpisodeItemResponse ToPublicEpisodeItem(this Episode episode)
+    {
+        return new PublicEpisodeItemResponse
+        {
+            Slug = episode.Slug,
+            Number = episode.Number,
+            Title = episode.Title,
+            ShortDescription = episode.ShortDescription,
+            PublishedAt = episode.PublishedAt.ToString("yyyy-MM-dd"),
+            DurationSeconds = episode.DurationSeconds,
+            AudioUrl = episode.AudioUrl,
+            ImageUrl = episode.ImageUrl,
+            Category = episode.Category.ToPublicCategory(),
+            Guest = episode.Guest.ToGuestResponse()
+        };
+    }
+
+    public static PublicEpisodeDetailResponse ToPublicEpisodeDetail(this Episode episode)
+    {
+        return new PublicEpisodeDetailResponse
+        {
+            Slug = episode.Slug,
+            Number = episode.Number,
+            Title = episode.Title,
+            Description = episode.Description,
+            ShortDescription = episode.ShortDescription,
+            Url = episode.Url,
+            ImageUrl = episode.ImageUrl,
+            AudioUrl = episode.AudioUrl,
+            DurationSeconds = episode.DurationSeconds,
+            PublishedAt = episode.PublishedAt.ToString("yyyy-MM-dd"),
+            Tags = episode.Tags,
+            Category = episode.Category.ToPublicCategory(),
+            Guest = episode.Guest.ToGuestResponse()
+        };
+    }
+
+    private static PublicCategoryResponse ToPublicCategory(this Category? category) =>
+        new(category?.Key ?? string.Empty, category?.Name ?? string.Empty);
+
+    private static GuestResponse? ToGuestResponse(this GuestInfo? guest) =>
+        guest is null ? null : new(guest.Name, guest.AvatarUrl);
 
     public static CategoryResponse? ToCategory(this Category? category)
     {

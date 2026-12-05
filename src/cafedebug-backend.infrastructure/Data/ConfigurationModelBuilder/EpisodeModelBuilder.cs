@@ -71,11 +71,42 @@ public class EpisodeModelBuilder : IEntityTypeConfiguration<Episode>
             .HasColumnType("bigint")
             .HasColumnName("Like");
 
+        builder.Property(e => e.Slug)
+            .IsRequired()
+            .HasColumnType("varchar(150)");
+
+        builder.HasIndex(e => e.Slug)
+            .IsUnique()
+            .HasDatabaseName("IX_Episode_Slug");
+
+        builder.Property(e => e.AudioUrl)
+            .IsRequired()
+            .HasColumnType("varchar(2000)");
+
+        builder.Property(e => e.DurationSeconds)
+            .IsRequired()
+            .HasColumnType("int");
+
+        builder.OwnsOne(e => e.Guest, guestBuilder =>
+        {
+            guestBuilder.Property(g => g.Name)
+                .HasColumnName("GuestName")
+                .HasColumnType("varchar(150)");
+
+            guestBuilder.Property(g => g.AvatarUrl)
+                .HasColumnName("GuestAvatarUrl")
+                .HasColumnType("varchar(2000)");
+        });
+
+        builder.HasIndex(e => new { e.Status, e.PublishedAt, e.Number })
+            .HasDatabaseName("IX_Episode_Status_PublishedAt_Number");
+
         builder.HasOne( e => e.Category)
             .WithMany()
             .HasForeignKey(e => e.CategoryId)
             .OnDelete(DeleteBehavior.ClientSetNull);
 
-        builder.ToTable("Episode");
+        builder.ToTable("Episode", table =>
+            table.HasCheckConstraint("CK_Episode_DurationSeconds_Positive", "DurationSeconds > 0"));
     }
 }

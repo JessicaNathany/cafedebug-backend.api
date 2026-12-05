@@ -1,6 +1,7 @@
 using cafedebug.backend.application.Common.Validations;
 using cafedebug.backend.application.Podcasts.DTOs.Requests;
 using FluentValidation;
+using cafedebug_backend.domain.Podcasts;
 
 namespace cafedebug.backend.application.Podcasts.Validators.Episodes;
 
@@ -40,6 +41,29 @@ public class EpisodeValidator : AbstractValidator<EpisodeRequest>
             .WithMessage("Tags cannot be empty or whitespace")
             .Must(tags => tags == null || tags.All(tag => tag.Length <= 50))
             .WithMessage("Each tag cannot exceed 50 characters");
+
+        RuleFor(x => x.Slug)
+            .Must(slug => EpisodeSlug.Create(slug).IsSuccess)
+            .When(x => x.Slug is not null)
+            .WithMessage("Slug must be lowercase kebab-case, non-numeric, and at most 150 characters");
+
+        RuleFor(x => x.AudioUrl)
+            .MaximumLength(2000)
+            .IsValidUrl().WithMessage("Audio URL must be a valid HTTP or HTTPS URL")
+            .When(x => x.AudioUrl is not null);
+
+        RuleFor(x => x.DurationSeconds)
+            .GreaterThan(0).WithMessage("Duration must be greater than zero");
+
+        When(x => x.Guest is not null, () =>
+        {
+            RuleFor(x => x.Guest!.Name)
+                .MaximumLength(GuestInfo.MaxNameLength);
+            RuleFor(x => x.Guest!.AvatarUrl)
+                .MaximumLength(2000)
+                .IsValidUrl().WithMessage("Guest avatar must be a valid HTTP or HTTPS URL")
+                .When(x => !string.IsNullOrWhiteSpace(x.Guest?.AvatarUrl));
+        });
 
         RuleFor(x => x.PublishedAt)
             .NotEmpty().WithMessage("Published date is required");

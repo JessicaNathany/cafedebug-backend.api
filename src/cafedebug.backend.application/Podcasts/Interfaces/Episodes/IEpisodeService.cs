@@ -12,4 +12,7 @@ public interface IEpisodeService
     Task<Result> DeleteAsync(int id);
     Task<Result<EpisodeResponse>> GetByIdAsync(int id);
     Task<Result<PagedResult<EpisodeResponse>>> GetAllAsync(PageRequest request);
+    Task<Result<PublicEpisodeListResponse>> GetPublicEpisodesAsync(PublicEpisodePageRequest request, CancellationToken cancellationToken = default);
+    Task<Result<string>> GetPublicEpisodeSlugByIdAsync(int id, CancellationToken cancellationToken = default);
+    Task<Result<PublicEpisodeDetailResponse>> GetPublicEpisodeBySlugAsync(string slug, CancellationToken cancellationToken = default);
 }

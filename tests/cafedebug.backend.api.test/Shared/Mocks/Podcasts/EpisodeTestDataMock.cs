@@ -12,7 +12,11 @@ public class EpisodeTestDataMock(IFixture fixture)
     public EpisodeRequest CreateEpisodeRequest(int? categoryId = null)
     {
         var builder = fixture.Build<EpisodeRequest>()
-            .With(r => r.Status, EpisodeStatus.Published.Value);
+            .With(r => r.Status, EpisodeStatus.Published.Value)
+            .Without(r => r.Slug)
+            .With(r => r.AudioUrl, "https://example.com/audio.mp3")
+            .With(r => r.DurationSeconds, 120)
+            .Without(r => r.Guest);
 
         return categoryId.HasValue ? builder.With(r => r.CategoryId, categoryId.Value).Create() : builder.Create();
     }

@@ -1,6 +1,8 @@
 using System.Reflection;
 using Amazon;
 using Amazon.S3;
+using cafedebug.backend.application.Common.Interfaces;
+using cafedebug_backend.infrastructure.Caching;
 using cafedebug_backend.infrastructure.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -14,7 +16,7 @@ public static class ServiceCollectionExtensions
         // Register infrastructure services
         services.Scan(scan => scan
             .FromAssemblies(Assembly.GetExecutingAssembly()) // application assembly
-            .AddClasses(classes => classes.Where(type => type.Name.EndsWith("Service")))
+            .AddClasses(classes => classes.Where(type => type.Name.EndsWith("Service") && type != typeof(HybridCacheService)))
             .AsImplementedInterfaces()
             .WithScopedLifetime());
         
@@ -25,6 +27,11 @@ public static class ServiceCollectionExtensions
             .AsImplementedInterfaces()
             .WithScopedLifetime());
         
+        #region HybridCache Configuration
+        services.AddHybridCache();
+        services.AddSingleton<ICacheService, HybridCacheService>();
+        #endregion
+
         #region AWS S3 Configuration
         services.AddSingleton<IValidateOptions<StorageSettings>, StorageSettingsValidator>();
 

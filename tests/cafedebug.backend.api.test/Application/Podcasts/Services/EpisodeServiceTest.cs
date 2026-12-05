@@ -3,9 +3,11 @@ using cafedebug.backend.api.test.Shared.Mocks.Podcasts;
 using cafedebug.backend.api.test.Shared.Setups.Podcasts;
 using cafedebug.backend.api.test.Shared.Verifications.Podcasts;
 using cafedebug.backend.application.Podcasts.Services;
+using cafedebug.backend.application.Common.Interfaces;
 using cafedebug_backend.domain.Podcasts;
 using cafedebug_backend.domain.Podcasts.Repositories;
 using cafedebug_backend.domain.Shared.Errors;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Shouldly;
@@ -24,6 +26,7 @@ public class EpisodeServiceTest : BaseTest
     private readonly CategoryRepositoryMockSetup _categoryRepositoryMockSetup;
     private readonly EpisodeRepositoryVerifications _episodeRepositoryVerifications;
     private readonly CategoryRepositoryVerifications _categoryRepositoryVerifications;
+    private readonly Mock<ICacheService> _cacheServiceMock;
     private readonly FakeTimeProvider _timeProvider;
 
     public EpisodeServiceTest()
@@ -33,9 +36,11 @@ public class EpisodeServiceTest : BaseTest
         
         var episodeRepository = new Mock<IEpisodeRepository>();
         var categoryRepository = new Mock<ICategoryRepository>();
+        _cacheServiceMock = new Mock<ICacheService>();
         _timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         
-        _episodeService = new EpisodeService(episodeRepository.Object, categoryRepository.Object, _timeProvider);
+        _episodeService = new EpisodeService(episodeRepository.Object, categoryRepository.Object, _cacheServiceMock.Object,
+            _timeProvider, Mock.Of<IServiceScopeFactory>());
         _categoryRepositoryVerifications = new CategoryRepositoryVerifications(categoryRepository);
         _episodeRepositoryVerifications = new EpisodeRepositoryVerifications(episodeRepository);
         _episodeRepositoryMockSetup = new EpisodeRepositoryMockSetup(episodeRepository);
@@ -351,7 +356,7 @@ public class EpisodeServiceTest : BaseTest
             "https://cafedebug.example/episode",
             "https://cafedebug.example/image.png",
             new List<string> { "podcast" },
-            DateTime.Now.AddHours(3),
+            DateTime.UtcNow.AddHours(3),
             EpisodeStatus.Published,
             1,
             category.Id);

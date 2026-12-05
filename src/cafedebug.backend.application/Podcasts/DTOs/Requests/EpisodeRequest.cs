@@ -14,6 +14,10 @@ public sealed record EpisodeRequest
     public string Status { get; init; }
     public int Number { get; init; }
     public int CategoryId { get; init; }
+    public string? Slug { get; init; }
+    public string? AudioUrl { get; init; }
+    public int? DurationSeconds { get; init; }
+    public EpisodeGuestRequest? Guest { get; init; }
     
     public Episode ToEpisode(TimeProvider timeProvider)
     {
@@ -31,3 +35,5 @@ public sealed record EpisodeRequest
             timeProvider);
     }
 }
+
+public sealed record EpisodeGuestRequest(string? Name, string? AvatarUrl);
