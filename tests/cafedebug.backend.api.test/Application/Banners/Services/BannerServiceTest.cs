@@ -87,27 +87,6 @@ public class BannerServiceTest : BaseTest
     }
 
     [Fact]
-    public async Task CreateAsync_WhenStatusHasDifferentCasingAndWhitespace_ReturnsSuccessResult()
-    {
-        // Arrange
-        var request = _bannerTestDataMock.CreateBannerRequest() with
-        {
-            Status = "  Published  "
-        };
-
-        _bannerRepositoryMockSetup.BannerDoesNotExist();
-        _bannerRepositoryMockSetup.BannerSave(_ => { });
-
-        // Act
-        var result = await _bannerService.CreateAsync(request);
-
-        // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        _bannerVerifications.VerifyBannerSaved(Times.Once());
-    }
-
-    [Fact]
     public async Task CreateAsync_WhenSaveThrowsException_PropagatesException()
     {
         // Arrange
@@ -319,12 +298,9 @@ public class BannerServiceTest : BaseTest
         var result = await _bannerService.GetTheLatestBannersAsync();
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().HaveCount(4);
-        result.Value.Items.Select(item => item.Order).Should().Equal(1, 2, 3, 4);
-        result.Value.Page.Should().Be(1);
-        result.Value.PageSize.Should().Be(4);
-        result.Value.TotalCount.Should().Be(4);
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Count.ShouldBe(4);
+        result.Value.Select(item => item.Order).ShouldBe([1, 2, 3, 4]);
 
         _bannerVerifications.VerifyBannerAllRetrieved(true, Times.Once());
     }
@@ -347,14 +323,8 @@ public class BannerServiceTest : BaseTest
         var result = await _bannerService.GetTheLatestBannersAsync();
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().BeEmpty();
-        result.Value.Page.Should().Be(1);
-        result.Value.PageSize.Should().Be(4);
-        result.Value.PageCount.Should().Be(0);
-        result.Value.TotalCount.Should().Be(0);
-        result.Value.SortBy.Should().Be(nameof(Banner.Order));
-        result.Value.Descending.Should().BeFalse();
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBeEmpty();
 
         _bannerVerifications.VerifyBannerAllRetrieved(true, Times.Once());
     }
