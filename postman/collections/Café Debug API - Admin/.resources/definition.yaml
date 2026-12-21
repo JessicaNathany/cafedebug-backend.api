@@ -1,0 +1,87 @@
+$kind: collection
+description: API for CafeDebug
+variables:
+  baseUrl: /
+  bearerToken: ""
+scripts:
+  - type: http:afterResponse
+    code: |-
+      (async () => {
+          const baseUrl = "https://localhost:7211";
+          const url = pm.variables.replaceIn(pm.request.url.toString());
+          const adminUrl = baseUrl + "/api/v1/admin/";
+          if (!url.startsWith(adminUrl)) return;
+
+          const loginUrl = adminUrl + "auth/token";
+          const refreshUrl = adminUrl + "auth/refresh-token";
+          const requestPath = url.split("?")[0];
+          const refreshKey = "cafeDebugRefreshToken";
+          const jsonHeaders = { "Content-Type": "application/json", Accept: "application/json" };
+
+          function saveSession(response) {
+              if (response.code < 200 || response.code >= 300) return null;
+              const data = response.json();
+              if (!data.accessToken || !data.refreshToken?.token) return null;
+              pm.environment.set("bearerToken", data.accessToken);
+              pm.environment.set(refreshKey, data.refreshToken.token);
+              return data.accessToken;
+          }
+
+          function authenticate(url, body) {
+              return pm.sendRequest({
+                  url, method: "POST", header: jsonHeaders,
+                  body: { mode: "raw", raw: JSON.stringify(body) }
+              });
+          }
+
+          try {
+              if (requestPath === loginUrl || requestPath === refreshUrl) {
+                  if (pm.response.code >= 200 && pm.response.code < 300) {
+                      const token = saveSession(pm.response);
+                      pm.test("Local admin session saved", () => pm.expect(token).to.be.a("string"));
+                  }
+                  return;
+              }
+              if (pm.response.code !== 401) return;
+
+              const refreshToken = pm.environment.get(refreshKey);
+              let token = refreshToken
+                  ? saveSession(await authenticate(refreshUrl, { refreshToken })) : null;
+              if (!token) {
+                  const email = pm.environment.get("adminEmail");
+                  const password = pm.environment.get("adminPassword");
+                  if (email && password) token = saveSession(await authenticate(loginUrl, { email, password }));
+              }
+              pm.test("Local admin session renewed", () => {
+                  pm.expect(token, "Send the saved local login request to start a new session").to.be.a("string");
+              });
+              if (!token) return;
+
+              if (!/^(GET|HEAD)$/.test(pm.request.method)) {
+                  console.info("Admin session renewed. Send the original write again to use the new token.");
+                  return;
+              }
+              const header = pm.request.headers.all()
+                  .filter(h => !h.disabled && h.key.toLowerCase() !== "authorization")
+                  .map(h => ({ key: h.key, value: pm.variables.replaceIn(h.value) }));
+              header.push({ key: "Authorization", value: "Bearer " + token });
+              const retry = await pm.sendRequest({ url, method: pm.request.method, header });
+              pm.test("Admin retry returned HTTP " + retry.code, () => {
+                  pm.expect(retry.code).to.be.within(200, 399);
+              });
+              pm.visualizer.set("<h3>Admin retry · HTTP {{status}}</h3><pre>{{body}}</pre>", {
+                  status: retry.code, body: retry.text()
+              });
+          } catch {
+              pm.test("Local admin authentication completed", () => {
+                  pm.expect.fail("Local authentication or retry failed. Check the Postman Console for the request status.");
+              });
+          }
+      })();
+    language: text/javascript
+auth:
+  - id: 068364a0-2dea-48ba-8086-aa2abd114ec7
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{bearerToken}}"

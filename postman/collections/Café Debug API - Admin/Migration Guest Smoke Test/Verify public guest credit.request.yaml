@@ -1,0 +1,22 @@
+$kind: http-request
+name: Verify public guest order
+method: GET
+url: '{{baseUrl}}/api/v1/public/episodes/{{migrationTestEpisodeSlug}}'
+order: 5000
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.variables.get("migrationTestEpisodeId")) pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test("Public episode preserves the assigned guest order B, A", () => {
+          pm.response.to.have.status(200);
+          const episode = pm.response.json();
+          pm.expect(episode.slug).to.equal(pm.variables.get("migrationTestEpisodeSlug"));
+          pm.expect(episode.guests.map(({ id, name }) => ({ id, name }))).to.eql([
+              { id: Number(pm.variables.get("migrationTestGuestBId")), name: pm.variables.get("migrationTestGuestBName") },
+              { id: Number(pm.variables.get("migrationTestGuestAId")), name: pm.variables.get("migrationTestGuestAName") }
+          ]);
+      });
