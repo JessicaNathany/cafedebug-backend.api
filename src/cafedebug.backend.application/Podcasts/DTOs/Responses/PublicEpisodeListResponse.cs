@@ -2,6 +2,9 @@ namespace cafedebug.backend.application.Podcasts.DTOs.Responses;
 
 public sealed record PublicEpisodeListResponse
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DateTime? NextReleaseUtc { get; init; }
+
     public IReadOnlyList<PublicEpisodeItemResponse> Items { get; init; } = [];
     public int Page { get; init; }
     public int PageSize { get; init; }
@@ -20,7 +23,7 @@ public sealed record PublicEpisodeItemResponse
     public string AudioUrl { get; init; } = string.Empty;
     public string ImageUrl { get; init; } = string.Empty;
     public PublicCategoryResponse Category { get; init; } = null!;
-    public GuestResponse? Guest { get; init; }
+    public IReadOnlyList<PublicGuestSummary> Guests { get; init; } = [];
 }
 
 public sealed record PublicCategoryResponse(string Key, string Name);

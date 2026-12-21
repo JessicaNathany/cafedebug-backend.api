@@ -10,6 +10,11 @@ public class EpisodeModelBuilder : IEntityTypeConfiguration<Episode>
     public void Configure(EntityTypeBuilder<Episode> builder)
     {
         builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).HasColumnType("int unsigned");
+
+        builder.Property(e => e.Version)
+            .HasColumnType("bigint")
+            .IsConcurrencyToken();
 
         builder.Property(e => e.Title)
             .IsRequired()
@@ -86,17 +91,6 @@ public class EpisodeModelBuilder : IEntityTypeConfiguration<Episode>
         builder.Property(e => e.DurationSeconds)
             .IsRequired()
             .HasColumnType("int");
-
-        builder.OwnsOne(e => e.Guest, guestBuilder =>
-        {
-            guestBuilder.Property(g => g.Name)
-                .HasColumnName("GuestName")
-                .HasColumnType("varchar(150)");
-
-            guestBuilder.Property(g => g.AvatarUrl)
-                .HasColumnName("GuestAvatarUrl")
-                .HasColumnType("varchar(2000)");
-        });
 
         builder.HasIndex(e => new { e.Status, e.PublishedAt, e.Number })
             .HasDatabaseName("IX_Episode_Status_PublishedAt_Number");

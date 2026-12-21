@@ -5,6 +5,9 @@ namespace cafedebug_backend.domain.Podcasts.Errors;
 
 public static class EpisodeError
 {
+    public static VersionConflictError VersionConflict(long currentVersion) =>
+        new("Episode.VersionConflict", "The episode has changed. Reload it before trying again.", currentVersion);
+
     public static Error AlreadyExists(string message)
     {
        return  new Error(ErrorType.ExistingRegister, $"Already exists an episode with the title {message}");
@@ -31,11 +34,6 @@ public static class EpisodeError
     }
 
     public static Error InvalidDuration(string message)
-    {
-        return new Error(ErrorType.ValidationError, message);
-    }
-
-    public static Error InvalidGuestName(string message)
     {
         return new Error(ErrorType.ValidationError, message);
     }

@@ -9,6 +9,8 @@ public class PublicEpisodePageRequestValidator : AbstractValidator<PublicEpisode
 
     public PublicEpisodePageRequestValidator()
     {
+        RuleFor(x => x.GuestId).GreaterThan(0);
+
         RuleFor(x => x.Page)
             .GreaterThanOrEqualTo(1)
             .WithMessage("Page number must be at least 1.");

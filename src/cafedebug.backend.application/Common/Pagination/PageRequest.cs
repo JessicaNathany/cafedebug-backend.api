@@ -1,6 +1,6 @@
 ﻿namespace cafedebug.backend.application.Common.Pagination;
 
-public sealed record PageRequest
+public record PageRequest
 {
     public string? Search { get; set; } = null;
     public int Page { get; set; } = 1;

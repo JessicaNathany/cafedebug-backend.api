@@ -8,6 +8,7 @@ using cafedebug_backend.domain.Podcasts.Errors;
 using cafedebug_backend.domain.Podcasts.Repositories;
 using cafedebug_backend.infrastructure.Caching;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Shouldly;
@@ -44,10 +45,37 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
             _categoryRepositoryMock.Object,
             _cacheService,
             _timeProvider,
-            _services.GetRequiredService<IServiceScopeFactory>());
+            _services.GetRequiredService<IServiceScopeFactory>(),
+            _services.GetRequiredService<ILogger<EpisodeService>>());
     }
 
     public void Dispose() => _services.Dispose();
+
+    [Fact]
+    public async Task GetPublicEpisodesAsync_ReleaseDuringLoad_DiscardsExpiredPage()
+    {
+        var deadline = _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(1);
+        var request = new PublicEpisodePageRequest { GuestId = 7, Page = 2 };
+        var attempts = 0;
+        _episodeRepositoryMock.Setup(r => r.GetPublicEpisodesAsync(null, null, 2, 6, "publishedAt", true, 7,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                if (++attempts == 1)
+                {
+                    _timeProvider.Advance(TimeSpan.FromSeconds(1));
+                    return (Array.Empty<EpisodeWithGuests>(), 0, (DateTime?)deadline);
+                }
+                return (Array.Empty<EpisodeWithGuests>(), 1, (DateTime?)null);
+            });
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var result = await _episodeService.GetPublicEpisodesAsync(request, timeout.Token);
+
+        result.Value.TotalCount.ShouldBe(1);
+        result.Value.NextReleaseUtc.ShouldBeNull();
+        attempts.ShouldBe(2);
+    }
 
     [Fact]
     public async Task GetPublicEpisodesAsync_WhenEpisodesFound_ReturnsMappedListResponse()
@@ -63,7 +91,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
 
         var category = new Category("Carreira", "carreira");
         var slug = EpisodeSlug.Create("entrevista-tecnica-2026").Value;
-        var guest = GuestInfo.Create("Ana Silva", "https://media.example.com/guests/ana.jpg").Value;
+        var guest = Guest.Create(new("Ana Silva", "https://media.example.com/guests/ana.jpg")).Value;
 
         var episode = new Episode(
             "Como passar numa entrevista técnica em 2026",
@@ -81,10 +109,9 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         episode.SetSlug(slug);
         episode.SetDuration(3120);
         episode.SetAudioUrl("https://media.example.com/episodes/142.mp3");
-        episode.SetGuest(guest);
         episode.SetCategory(category);
 
-        var episodesList = new List<Episode> { episode };
+        var episodesList = new List<EpisodeWithGuests> { new(episode, [guest]) };
         _episodeRepositoryMock
             .Setup(r => r.GetPublicEpisodesAsync(
                 request.Category,
@@ -93,8 +120,9 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
                 request.PageSize,
                 request.SortBy,
                 request.Descending,
+                request.GuestId,
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((episodesList, 1));
+            .ReturnsAsync((episodesList, 1, (DateTime?)null));
 
         // Act
         var result = await _episodeService.GetPublicEpisodesAsync(request);
@@ -117,9 +145,9 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         item.ImageUrl.ShouldBe("https://media.example.com/episodes/142.jpg");
         item.Category.Key.ShouldBe("carreira");
         item.Category.Name.ShouldBe("Carreira");
-        item.Guest.ShouldNotBeNull();
-        item.Guest!.Name.ShouldBe("Ana Silva");
-        item.Guest!.AvatarUrl.ShouldBe("https://media.example.com/guests/ana.jpg");
+        item.Guests.Count.ShouldBe(1);
+        item.Guests.Single().Name.ShouldBe("Ana Silva");
+        item.Guests.Single().ProfilePhotoUrl.ShouldBe("https://media.example.com/guests/ana.jpg");
     }
 
     [Fact]
@@ -128,7 +156,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         // Arrange
         var category = new Category("Carreira", "carreira");
         var slug = EpisodeSlug.Create("entrevista-tecnica-2026").Value;
-        var guest = GuestInfo.Create("Ana Silva", "https://media.example.com/guests/ana.jpg").Value;
+        var guest = Guest.Create(new("Ana Silva", "https://media.example.com/guests/ana.jpg")).Value;
 
         var episode = new Episode(
             "Como passar numa entrevista técnica em 2026",
@@ -143,12 +171,12 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
             1,
             _timeProvider);
 
-        episode.UpdateMetadata(slug, "https://media.example.com/episodes/142.mp3", 3120, guest);
+        episode.UpdateMetadata(slug, "https://media.example.com/episodes/142.mp3", 3120);
         episode.SetCategory(category);
 
         _episodeRepositoryMock
             .Setup(r => r.GetBySlugAsync("entrevista-tecnica-2026", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(episode);
+            .ReturnsAsync(new EpisodeWithGuests(episode, [guest]));
 
         // Act
         var result = await _episodeService.GetPublicEpisodeBySlugAsync("entrevista-tecnica-2026");
@@ -166,12 +194,12 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         result.Value.AudioUrl.ShouldBe("https://media.example.com/episodes/142.mp3");
         result.Value.ImageUrl.ShouldBe("https://media.example.com/episodes/142.jpg");
         result.Value.Category.Key.ShouldBe("carreira");
-        result.Value.Guest.ShouldNotBeNull();
-        result.Value.Guest!.Name.ShouldBe("Ana Silva");
+        result.Value.Guests.Count.ShouldBe(1);
+        result.Value.Guests.Single().Name.ShouldBe("Ana Silva");
         result.Value.Tags.ShouldNotBeNull();
         result.Value.Tags.ShouldContain("entrevista");
 
-        var cached = await _cacheService.GetAsync<PublicEpisodeDetailResponse>("public_episode_slug_entrevista-tecnica-2026");
+        var cached = await _cacheService.GetAsync<PublicEpisodeDetailResponse>("public_panel_v1_slug_entrevista-tecnica-2026");
         cached.ShouldNotBeNull().Slug.ShouldBe(result.Value.Slug);
     }
 
@@ -187,14 +215,16 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
             Description = "Cached Description"
         };
 
-        await _cacheService.SetAsync("public_episode_slug_cached-slug", cached);
+        await _cacheService.SetAsync("public_panel_v1_slug_cached-slug", cached);
 
         // Act
         var result = await _episodeService.GetPublicEpisodeBySlugAsync("cached-slug");
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldBe(cached);
+        result.Value.Slug.ShouldBe(cached.Slug);
+        result.Value.Title.ShouldBe(cached.Title);
+        result.Value.Guests.ShouldBeEmpty();
         _episodeRepositoryMock.Verify(r => r.GetBySlugAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -210,7 +240,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
 
         _episodeRepositoryMock
             .Setup(r => r.GetBySlugAsync(slug, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => publishedAt <= _timeProvider.GetUtcNow().UtcDateTime ? episode : null);
+            .ReturnsAsync(() => publishedAt <= _timeProvider.GetUtcNow().UtcDateTime ? new EpisodeWithGuests(episode, []) : null);
 
         // Act
         var missing = await _episodeService.GetPublicEpisodeBySlugAsync(slug);
@@ -243,7 +273,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
             {
                 lookupStarted.TrySetResult();
                 await releaseLookup.Task.WaitAsync(ct);
-                return episode;
+                return new EpisodeWithGuests(episode, []);
             });
 
         // Act
@@ -333,7 +363,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
             Slug = "new-episode",
             AudioUrl = "https://example.com/direct.mp3",
             DurationSeconds = 123,
-            Guest = new EpisodeGuestRequest("Guest Name", " ")
+            GuestIds = []
         };
 
         _categoryRepositoryMock.Setup(c => c.GetByIdAsync(1)).ReturnsAsync(category);
@@ -348,8 +378,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         result.Value.Slug.ShouldBe("new-episode");
         result.Value.AudioUrl.ShouldBe("https://example.com/direct.mp3");
         result.Value.DurationSeconds.ShouldBe(123);
-        result.Value.Guest.ShouldNotBeNull().Name.ShouldBe("Guest Name");
-        result.Value.Guest.AvatarUrl.ShouldBeNull();
+        result.Value.Guests.ShouldBeEmpty();
         (await _cacheService.GetAsync<string>("old-catalog")).ShouldBeNull();
     }
 }

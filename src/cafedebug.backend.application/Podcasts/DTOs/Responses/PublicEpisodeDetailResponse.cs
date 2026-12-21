@@ -14,5 +14,5 @@ public sealed record PublicEpisodeDetailResponse
     public string PublishedAt { get; init; } = string.Empty;
     public IReadOnlyCollection<string>? Tags { get; init; }
     public PublicCategoryResponse Category { get; init; } = null!;
-    public GuestResponse? Guest { get; init; }
+    public IReadOnlyList<PublicGuestDetail> Guests { get; init; } = [];
 }

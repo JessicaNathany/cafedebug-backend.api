@@ -25,11 +25,14 @@ public static class MappingConfig
         };
     }
     
-    public static EpisodeResponse ToEpisode(this Episode episode)
+    public static EpisodeResponse ToEpisode(this Episode episode, IEnumerable<Guest>? guests = null)
     {
         return new EpisodeResponse
         {
             Id = episode.Id,
+            Version = episode.Version,
+            Guests = (guests ?? []).Select(g => new GuestSummary(g.Id, g.Name, g.ProfilePhotoUrl,
+                g.JobTitle, g.Company, g.IsRetired)).ToList(),
             Title = episode.Title,
             Description = episode.Description,
             ShortDescription = episode.ShortDescription,
@@ -43,7 +46,6 @@ public static class MappingConfig
             Slug = episode.Slug,
             DurationSeconds = episode.DurationSeconds,
             AudioUrl = episode.AudioUrl,
-            Guest = episode.Guest.ToGuestResponse(),
             Number = episode.Number,
             Category = episode.Category.ToCategory(),
             Views = episode.Views,
@@ -51,7 +53,7 @@ public static class MappingConfig
         };
     }
 
-    public static PublicEpisodeItemResponse ToPublicEpisodeItem(this Episode episode)
+    public static PublicEpisodeItemResponse ToPublicEpisodeItem(this Episode episode, IEnumerable<Guest> guests)
     {
         return new PublicEpisodeItemResponse
         {
@@ -64,11 +66,11 @@ public static class MappingConfig
             AudioUrl = episode.AudioUrl,
             ImageUrl = episode.ImageUrl,
             Category = episode.Category.ToPublicCategory(),
-            Guest = episode.Guest.ToGuestResponse()
+            Guests = guests.Select(g => new PublicGuestSummary(g.Id, g.Name, g.ProfilePhotoUrl)).ToList()
         };
     }
 
-    public static PublicEpisodeDetailResponse ToPublicEpisodeDetail(this Episode episode)
+    public static PublicEpisodeDetailResponse ToPublicEpisodeDetail(this Episode episode, IEnumerable<Guest> guests)
     {
         return new PublicEpisodeDetailResponse
         {
@@ -84,15 +86,13 @@ public static class MappingConfig
             PublishedAt = episode.PublishedAt.ToString("yyyy-MM-dd"),
             Tags = episode.Tags,
             Category = episode.Category.ToPublicCategory(),
-            Guest = episode.Guest.ToGuestResponse()
+            Guests = guests.Select(g => new PublicGuestDetail(g.Id, g.Name, g.ProfilePhotoUrl, g.JobTitle,
+                g.Company, g.LinkedInUrl, g.GitHubUrl, g.ShortDescription)).ToList()
         };
     }
 
     private static PublicCategoryResponse ToPublicCategory(this Category? category) =>
         new(category?.Key ?? string.Empty, category?.Name ?? string.Empty);
-
-    private static GuestResponse? ToGuestResponse(this GuestInfo? guest) =>
-        guest is null ? null : new(guest.Name, guest.AvatarUrl);
 
     public static CategoryResponse? ToCategory(this Category? category)
     {

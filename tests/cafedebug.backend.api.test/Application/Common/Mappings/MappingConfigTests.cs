@@ -26,8 +26,7 @@ public class MappingConfigTests
         );
 
         var slug = EpisodeSlug.Create("clean-architecture-ep42").Value;
-        var guest = GuestInfo.Create("Robert Martin", "https://avatar.url/bob.png").Value;
-        episode.UpdateMetadata(slug, "https://audio.cafedebug.com/ep42.mp3", 3600, guest);
+        episode.UpdateMetadata(slug, "https://audio.cafedebug.com/ep42.mp3", 3600);
         episode.SetCategory(new Category("Architecture", "architecture"));
 
         return episode;
@@ -38,9 +37,10 @@ public class MappingConfigTests
     {
         // Arrange
         var episode = CreateSampleEpisode();
+        var guest = Guest.Create(new("Robert Martin", "https://avatar.url/bob.png")).Value;
 
         // Act
-        var detail = episode.ToPublicEpisodeDetail();
+        var detail = episode.ToPublicEpisodeDetail([guest]);
 
         // Assert
         detail.ShouldNotBeNull();
@@ -58,9 +58,9 @@ public class MappingConfigTests
         detail.Category.ShouldNotBeNull();
         detail.Category.Key.ShouldBe("architecture");
         detail.Category.Name.ShouldBe("Architecture");
-        detail.Guest.ShouldNotBeNull();
-        detail.Guest.Name.ShouldBe("Robert Martin");
-        detail.Guest.AvatarUrl.ShouldBe("https://avatar.url/bob.png");
+        detail.Guests.Single().ShouldNotBeNull();
+        detail.Guests.Single().Name.ShouldBe("Robert Martin");
+        detail.Guests.Single().ProfilePhotoUrl.ShouldBe("https://avatar.url/bob.png");
     }
 
     [Fact]
@@ -68,9 +68,10 @@ public class MappingConfigTests
     {
         // Arrange
         var episode = CreateSampleEpisode();
+        var guest = Guest.Create(new("Robert Martin", "https://avatar.url/bob.png")).Value;
 
         // Act
-        var item = episode.ToPublicEpisodeItem();
+        var item = episode.ToPublicEpisodeItem([guest]);
 
         // Assert
         item.ShouldNotBeNull();
@@ -83,8 +84,8 @@ public class MappingConfigTests
         item.AudioUrl.ShouldBe("https://audio.cafedebug.com/ep42.mp3");
         item.ImageUrl.ShouldBe("https://cafedebug.com/images/ep42.jpg");
         item.Category.Key.ShouldBe("architecture");
-        item.Guest.ShouldNotBeNull();
-        item.Guest.ShouldBeOfType<GuestResponse>();
-        item.Guest.Name.ShouldBe("Robert Martin");
+        item.Guests.Single().ShouldNotBeNull();
+        item.Guests.Single().ShouldBeOfType<PublicGuestSummary>();
+        item.Guests.Single().Name.ShouldBe("Robert Martin");
     }
 }

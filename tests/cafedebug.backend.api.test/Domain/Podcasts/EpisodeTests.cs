@@ -8,6 +8,21 @@ namespace cafedebug.backend.api.test.Domain.Podcasts;
 
 public class EpisodeTests
 {
+    [Fact]
+    public void ReplaceGuests_ReportsAllInvalidPositionsAndKeepsPreviousOrder()
+    {
+        var episode = CreateTestEpisode();
+        var panel = new Dictionary<int, bool> { [3] = false, [4] = false, [5] = true };
+        episode.ReplaceGuests([4, 3], panel).IsSuccess.ShouldBeTrue();
+
+        var invalid = episode.ReplaceGuests([4, 4, 999, 5, 5], panel);
+
+        invalid.Error.ShouldBeOfType<GuestAssignmentError>().Fields.Keys
+            .ShouldBe(new[] { "guestIds[1]", "guestIds[2]", "guestIds[3]", "guestIds[4]" });
+        episode.Appearances.Select(a => a.GuestId).ShouldBe(new[] { 4, 3 });
+        episode.Appearances.Select(a => a.DisplayOrder).ShouldBe(new[] { 0, 1 });
+    }
+
     private static Episode CreateTestEpisode()
     {
         return new Episode(
@@ -77,21 +92,6 @@ public class EpisodeTests
     }
 
     [Fact]
-    public void SetGuest_WhenGuestProvided_SetsGuestAndUpdatesTimestamp()
-    {
-        // Arrange
-        var episode = CreateTestEpisode();
-        var guest = GuestInfo.Create("Uncle Bob", "https://avatar.url").Value;
-
-        // Act
-        episode.SetGuest(guest);
-
-        // Assert
-        episode.Guest.ShouldBe(guest);
-        episode.UpdatedAt.ShouldNotBeNull();
-    }
-
-    [Fact]
     public void SetAudioUrl_WhenAudioUrlProvided_SetsAudioUrlAndUpdatesTimestamp()
     {
         // Arrange
@@ -111,16 +111,14 @@ public class EpisodeTests
         // Arrange
         var episode = CreateTestEpisode();
         var slug = EpisodeSlug.Create("updated-slug").Value;
-        var guest = GuestInfo.Create("Martin Fowler", "https://avatar.url/mf").Value;
 
         // Act
-        episode.UpdateMetadata(slug, "https://audio.cafedebug.com/updated.mp3", 1800, guest);
+        episode.UpdateMetadata(slug, "https://audio.cafedebug.com/updated.mp3", 1800);
 
         // Assert
         episode.Slug.ShouldBe("updated-slug");
         episode.AudioUrl.ShouldBe("https://audio.cafedebug.com/updated.mp3");
         episode.DurationSeconds.ShouldBe(1800);
-        episode.Guest.ShouldBe(guest);
         episode.UpdatedAt.ShouldNotBeNull();
     }
 
@@ -132,7 +130,7 @@ public class EpisodeTests
 
         // Act & Assert
         Should.Throw<ArgumentNullException>(() =>
-            episode.UpdateMetadata(null!, "https://audio.cafedebug.com/audio.mp3", 1800, null));
+            episode.UpdateMetadata(null!, "https://audio.cafedebug.com/audio.mp3", 1800));
     }
 
     [Theory]
@@ -146,7 +144,7 @@ public class EpisodeTests
 
         // Act & Assert
         Should.Throw<ArgumentOutOfRangeException>(() =>
-            episode.UpdateMetadata(slug, "https://audio.cafedebug.com/audio.mp3", duration, null));
+            episode.UpdateMetadata(slug, "https://audio.cafedebug.com/audio.mp3", duration));
     }
 
     [Fact]

@@ -55,15 +55,10 @@ public class EpisodeValidator : AbstractValidator<EpisodeRequest>
         RuleFor(x => x.DurationSeconds)
             .GreaterThan(0).WithMessage("Duration must be greater than zero");
 
-        When(x => x.Guest is not null, () =>
-        {
-            RuleFor(x => x.Guest!.Name)
-                .MaximumLength(GuestInfo.MaxNameLength);
-            RuleFor(x => x.Guest!.AvatarUrl)
-                .MaximumLength(2000)
-                .IsValidUrl().WithMessage("Guest avatar must be a valid HTTP or HTTPS URL")
-                .When(x => !string.IsNullOrWhiteSpace(x.Guest?.AvatarUrl));
-        });
+        RuleFor(x => x.ExtraFields)
+            .Must(fields => fields == null || !fields.Keys.Contains("guest", StringComparer.OrdinalIgnoreCase))
+            .WithMessage("Assign saved guest IDs with guestIds. Use guestIds: [] to clear credits.")
+            .OverridePropertyName("guest");
 
         RuleFor(x => x.PublishedAt)
             .NotEmpty().WithMessage("Published date is required");
@@ -73,5 +68,22 @@ public class EpisodeValidator : AbstractValidator<EpisodeRequest>
 
         RuleFor(x => x.CategoryId)
             .NotEmpty().WithMessage("Category id is required");
+    }
+}
+
+public sealed class UpdateEpisodeValidator : AbstractValidator<UpdateEpisodeRequest>
+{
+    public UpdateEpisodeValidator()
+    {
+        Include(new EpisodeValidator());
+        RuleFor(x => x.Version).GreaterThan(0).OverridePropertyName("version");
+    }
+}
+
+public sealed class DeleteVersionValidator : AbstractValidator<DeleteVersionRequest>
+{
+    public DeleteVersionValidator()
+    {
+        RuleFor(x => x.Version).GreaterThan(0).OverridePropertyName("version");
     }
 }

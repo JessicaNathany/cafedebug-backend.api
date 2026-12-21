@@ -14,7 +14,8 @@ namespace cafedebug.backend.application.Podcasts.Services;
 /// <summary>
 /// Service responsible for managing categories, including creation, updating, deletion, and retrieval operations.
 /// </summary>
-public class CategoryService(ICategoryRepository categoryRepository, ICacheService cacheService) : ICategoryService
+public class CategoryService(ICategoryRepository categoryRepository, ICacheService cacheService,
+    Microsoft.Extensions.Logging.ILogger<CategoryService> logger) : ICategoryService
 {
     public async Task<Result<CategoryResponse>> CreateAsync(CategoryRequest request)
     {
@@ -40,7 +41,7 @@ public class CategoryService(ICategoryRepository categoryRepository, ICacheServi
         category.Update(request.Name);
 
         await categoryRepository.UpdateAsync(category);
-        await cacheService.RemoveByTagAsync(EpisodeService.CacheTag);
+        await EpisodeCache.InvalidateAfterCommitAsync(cacheService, logger);
 
         var response = MappingConfig.ToCategory(category);
         return Result.Success(response);
@@ -54,7 +55,7 @@ public class CategoryService(ICategoryRepository categoryRepository, ICacheServi
             return Result.Failure<Banner>(CategoryError.NotFound(id));
 
         await categoryRepository.DeleteAsync(category);
-        await cacheService.RemoveByTagAsync(EpisodeService.CacheTag);
+        await EpisodeCache.InvalidateAfterCommitAsync(cacheService, logger);
         return Result.Success();
     }
 

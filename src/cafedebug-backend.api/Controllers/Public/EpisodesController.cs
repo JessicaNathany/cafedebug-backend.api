@@ -2,6 +2,7 @@ using cafedebug.backend.application.Common.DTOs.Response;
 using cafedebug.backend.application.Podcasts.DTOs.Requests;
 using cafedebug.backend.application.Podcasts.DTOs.Responses;
 using cafedebug.backend.application.Podcasts.Interfaces.Episodes;
+using cafedebug_backend.api.Filters;
 using cafedebug_backend.domain.Shared;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,7 +15,7 @@ namespace cafedebug_backend.api.Controllers.Public;
 [Produces("application/json")]
 [Route("api/v1/public/episodes")]
 [Tags("Public - Episodes")]
-public class EpisodesController(IEpisodeService episodeService) : ControllerBase
+public class EpisodesController(IEpisodeService episodeService, TimeProvider clock) : ControllerBase
 {
     /// <summary>
     /// Retrieves a paginated list of published podcast episodes.
@@ -25,15 +26,22 @@ public class EpisodesController(IEpisodeService episodeService) : ControllerBase
     /// <response code="200">Returns the paginated episode list.</response>
     /// <response code="400">If query parameters fail validation.</response>
     [HttpGet]
+    [GuestIdQuery]
     [ProducesResponseType(typeof(PublicEpisodeListResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationErrorResponse), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<Result<PublicEpisodeListResponse>>> GetAllAsync(
         [FromQuery] PublicEpisodePageRequest request,
         CancellationToken cancellationToken)
     {
-        Response.Headers.CacheControl = "public, max-age=120, stale-while-revalidate=60";
-
-        return await episodeService.GetPublicEpisodesAsync(request, cancellationToken);
+        var result = await episodeService.GetPublicEpisodesAsync(request, cancellationToken);
+        var seconds = 180;
+        if (result.IsSuccess && result.Value.NextReleaseUtc is { } next)
+            seconds = (int)Math.Clamp((next - clock.GetUtcNow().UtcDateTime).TotalSeconds, 0, 180);
+        var fresh = Math.Min(seconds, 120);
+        Response.Headers.CacheControl = result.IsSuccess
+            ? $"public, max-age={fresh}, stale-while-revalidate={seconds - fresh}"
+            : "no-store";
+        return result;
     }
 
     /// <summary>

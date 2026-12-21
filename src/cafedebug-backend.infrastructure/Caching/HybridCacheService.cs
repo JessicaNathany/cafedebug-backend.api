@@ -35,7 +35,8 @@ public class HybridCacheService(HybridCache hybridCache) : ICacheService
         Func<CancellationToken, Task<T?>> factory,
         TimeSpan? expiration = null,
         IReadOnlyCollection<string>? tags = null,
-        CancellationToken cancellationToken = default) where T : class
+        CancellationToken cancellationToken = default,
+        Func<T, TimeSpan>? lifetime = null) where T : class
     {
         // Share the lookup while caching only values that exist.
         var options = new HybridCacheEntryOptions
@@ -49,7 +50,11 @@ public class HybridCacheService(HybridCache hybridCache) : ICacheService
             {
                 var value = await factory(ct).ConfigureAwait(false);
                 if (value is not null)
-                    await SetAsync(key, value, expiration, tags, ct).ConfigureAwait(false);
+                {
+                    var duration = lifetime?.Invoke(value) ?? expiration ?? DefaultExpiration;
+                    if (duration > TimeSpan.Zero)
+                        await SetAsync(key, value, duration, tags, ct).ConfigureAwait(false);
+                }
 
                 return value;
             },

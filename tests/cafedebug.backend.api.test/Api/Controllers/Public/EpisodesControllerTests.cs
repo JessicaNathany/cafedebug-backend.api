@@ -20,7 +20,7 @@ public class EpisodesControllerTests
     public EpisodesControllerTests()
     {
         _episodeServiceMock = new Mock<IEpisodeService>();
-        _controller = new EpisodesController(_episodeServiceMock.Object)
+        _controller = new EpisodesController(_episodeServiceMock.Object, TimeProvider.System)
         {
             ControllerContext = new ControllerContext
             {
@@ -119,7 +119,7 @@ public class EpisodesControllerTests
             PublishedAt = "2026-01-15",
             Tags = ["interview", "career"],
             Category = new PublicCategoryResponse("carreira", "Carreira"),
-            Guest = new GuestResponse("Jane Doe", "https://avatar.url/jane.png")
+            Guests = [new PublicGuestDetail(1, "Jane Doe", "https://avatar.url/jane.png", null, null, null, null, null)]
         };
 
         _episodeServiceMock

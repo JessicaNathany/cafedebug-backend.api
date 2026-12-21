@@ -2,7 +2,7 @@
 
 namespace cafedebug.backend.application.Podcasts.DTOs.Requests;
 
-public sealed record EpisodeRequest
+public record EpisodeRequest
 {
     public string Title { get; init; }
     public string Description { get; init; }
@@ -17,7 +17,9 @@ public sealed record EpisodeRequest
     public string? Slug { get; init; }
     public string? AudioUrl { get; init; }
     public int? DurationSeconds { get; init; }
-    public EpisodeGuestRequest? Guest { get; init; }
+    public int[]? GuestIds { get; init; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? ExtraFields { get; init; }
     
     public Episode ToEpisode(TimeProvider timeProvider)
     {
@@ -36,4 +38,14 @@ public sealed record EpisodeRequest
     }
 }
 
-public sealed record EpisodeGuestRequest(string? Name, string? AvatarUrl);
+public sealed record UpdateEpisodeRequest : EpisodeRequest
+{
+    [System.ComponentModel.DataAnnotations.Required]
+    public long Version { get; init; }
+}
+
+public sealed record DeleteVersionRequest
+{
+    [System.ComponentModel.DataAnnotations.Required]
+    public long Version { get; init; }
+}

@@ -17,7 +17,8 @@ public interface ICacheService
         Func<CancellationToken, Task<T?>> factory,
         TimeSpan? expiration = null,
         IReadOnlyCollection<string>? tags = null,
-        CancellationToken cancellationToken = default) where T : class;
+        CancellationToken cancellationToken = default,
+        Func<T, TimeSpan>? lifetime = null) where T : class;
 
     Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default);
 
