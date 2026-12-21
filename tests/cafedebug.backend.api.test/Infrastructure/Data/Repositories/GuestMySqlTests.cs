@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using cafedebug.backend.api.test.Api.Controllers;
+using cafedebug_backend.api.Infrastructure.HealthChecks;
 using cafedebug.backend.application.Common.Extensions;
 using cafedebug.backend.application.Common.Interfaces;
 using cafedebug.backend.application.Podcasts.DTOs.Requests;
@@ -18,6 +19,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Data.Common;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
 using Xunit;
 
@@ -25,6 +28,36 @@ namespace cafedebug.backend.api.test.Infrastructure.Data.Repositories;
 
 public class GuestMySqlTests(Xunit.Abstractions.ITestOutputHelper output)
 {
+    [MySqlFact]
+    public async Task DatabaseReadiness_AcceptsStrictPlaybackSchema()
+    {
+        await using var services = CreateServices();
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CafedebugContext>();
+
+        var result = await CheckDatabaseAsync(db);
+
+        result.Status.ShouldBe(HealthStatus.Healthy);
+    }
+
+    [MySqlFact(incompatibleCatalog: true)]
+    public async Task DatabaseReadiness_WhenCatalogIsIncompatible_FailsWithoutExposingConnectionDetails()
+    {
+        await using var services = CreateServices();
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CafedebugContext>();
+
+        var result = await CheckDatabaseAsync(db);
+
+        result.Status.ShouldBe(HealthStatus.Unhealthy);
+        result.Exception.ShouldBeNull();
+        result.Data.ShouldBeEmpty();
+    }
+
+    private static Task<HealthCheckResult> CheckDatabaseAsync(CafedebugContext db) =>
+        new DatabaseHealthCheck(db, NullLogger<DatabaseHealthCheck>.Instance)
+            .CheckHealthAsync(new HealthCheckContext());
+
     [MySqlFact]
     public async Task DeferredPlayback_WhenBothFieldsAreNull_ReadsAndEditsTheEpisode()
     {
@@ -44,6 +77,8 @@ public class GuestMySqlTests(Xunit.Abstractions.ITestOutputHelper output)
         db.Episodes.Add(episode);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
+
+        (await CheckDatabaseAsync(db)).Status.ShouldBe(HealthStatus.Healthy);
 
         var admin = (await service.GetByIdAsync(episode.Id)).Value;
         var detail = (await service.GetPublicEpisodeBySlugAsync(episode.Slug)).Value;
@@ -621,10 +656,12 @@ public class GuestMySqlTests(Xunit.Abstractions.ITestOutputHelper output)
 
     private sealed class MySqlFactAttribute : FactAttribute
     {
-        public MySqlFactAttribute()
+        public MySqlFactAttribute(bool incompatibleCatalog = false)
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CAFEDEBUG_GUEST_TEST_DB")))
                 Skip = "Run scripts/test-episode-guests-mysql.sh against disposable MySQL.";
+            else if (incompatibleCatalog && Environment.GetEnvironmentVariable("CAFEDEBUG_INCOMPATIBLE_CATALOG_FIXTURE") != "1")
+                Skip = "Requires the incompatible schema fixture prepared by the MySQL test script.";
         }
     }
 

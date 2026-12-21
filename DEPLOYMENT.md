@@ -150,7 +150,7 @@ Inspect existing rulesets first and update an equivalent rule instead of creatin
 
 Record the PR check/run URL, main CI URL, commit SHA, Railway deployment ID/status, readiness HTTP result, and pass/fail result of the authenticated S3 smoke test. A green PR alone is not evidence that the production rollout completed.
 
-`/health/ready` checks database connectivity and an episode query. `/health/live` checks process liveness only. Railway health checks gate activation; they are not continuous uptime monitoring. Do not change the gate to liveness to hide a readiness failure. Inspect logs, configuration, and database availability instead.
+`/health/ready` checks database connectivity, mapped catalog columns, guest cutover markers and the episode FULLTEXT index. It accepts both nullable and required playback columns. `/health/live` checks process liveness only. Railway health checks gate activation. Use logs and the migration verification evidence to investigate a readiness failure.
 
 ## Public episode catalog schema rollout
 
@@ -158,7 +158,7 @@ For this release, use `database/mysql/cafedebugdb/migrations/production/README.m
 
 1. Before merging, rehearse the exact migration, backend, web and admin revisions on a restored copy. Verify recovery, the time and disk budget for write-blocking FULLTEXT rebuilds, branch protection and required checks. Hold automatic deployments from `main` for both application repositories or delay their merges until the schema is verified. Keep traffic in maintenance mode through validation.
 2. In the approved window, pause all writers including counters, verify a frozen backup by restoring it, and follow the guarded phases in order. Run `expand`, `backfill`, `defer`, `versions`, `guest-tables` and `import`. Compare repeated imports and export the protected guest map. Drain all legacy readers before `cutover`. Run `verify` immediately, before any edits. Stop on any failed gate.
-3. Only after verification, release the approved backend, then the matching web and admin builds. Confirm deployed revisions, purge caches across instances and downstream, and check readiness. The health probe alone cannot establish schema compatibility.
+3. Only after verification, release the approved backend, then the matching web and admin builds. Confirm deployed revisions, purge caches across instances and downstream, and check readiness. Keep the runbook's data and constraint checks as release evidence.
 4. Smoke-test public and authenticated reads, guest order, canonical redirects, category filters and accent-insensitive search. On the restore, test missing URL, missing duration and both missing, unrelated edits preserving known values, and creation requiring a direct audio URL and positive duration. Verify playback works with a URL alone and unavailable audio leaves pages readable. Repeat applicable checks behind maintenance mode using approved test data. Reopen traffic and writes and restore normal deployment triggers only after checks pass.
 
 Use the guarded `require` phase in a later approved window with a fresh verified backup, paused writers and a complete matching media manifest. Historical gaps can remain until then.
