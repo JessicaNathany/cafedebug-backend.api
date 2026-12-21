@@ -70,9 +70,9 @@ This task breakdown translates the public episode API specification and generic 
    - Configure composite index `IX_Episode_Status_PublishedAt_Number` on `(Status, PublishedAt, Number)` for high-throughput public listing.
 2. Update `CategoryModelBuilder.cs` in `src/cafedebug-backend.infrastructure/Data/ConfigurationModelBuilder/`:
    - Map `Key`: `varchar(50)`, `IsRequired()`, unique index `IX_Category_Key`.
-3. Apply reviewed, versioned SQL separately from application deployment. Use the devstack migration at `database/mysql/cafedebugdb/migrations/001-public-episode-catalog/` and follow the runbook there.
-   - Rehearse expand, backfill, and enforcement on a restored copy of the target database.
-   - Confirm all catalog writers supply valid metadata before enforcement. Block release until every episode has a verified direct audio URL and positive duration.
+3. Apply reviewed, versioned SQL separately from application deployment. For the guest release follow the [catalog rollout](../../../DEPLOYMENT.md#public-episode-catalog-schema-rollout) and the guarded devstack `migrations/production/README.md`.
+   - Rehearse the full guarded sequence through guest verification on a restored copy, including when media is complete.
+   - Require both playback fields on creation. Existing episodes may have gaps. Defer NOT NULL enforcement until a later window with every URL and duration verified.
    - Preserve existing search indexes. Stop if an ALTER cannot run within the approved availability budget.
 
 #### Test Review & Validation
