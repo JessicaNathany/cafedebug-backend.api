@@ -26,8 +26,8 @@ public class Episode : Entity
     }
 
     public string Slug { get; private set; } = string.Empty;
-    public int DurationSeconds { get; private set; }
-    public string AudioUrl { get; private set; } = string.Empty;
+    public int? DurationSeconds { get; private set; }
+    public string? AudioUrl { get; private set; }
 
     public int Number { get; private set; }
     public int CategoryId { get; private set; }
@@ -125,14 +125,14 @@ public class Episode : Entity
        CategoryId = categoryId;
     }
 
-    public void UpdateMetadata(EpisodeSlug slug, string audioUrl, int durationSeconds)
+    public void UpdateMetadata(EpisodeSlug slug, string? audioUrl, int? durationSeconds)
     {
         ArgumentNullException.ThrowIfNull(slug);
         if (durationSeconds <= 0)
             throw new ArgumentOutOfRangeException(nameof(durationSeconds), "Duration must be greater than zero.");
 
         Slug = slug.Value;
-        AudioUrl = audioUrl ?? string.Empty;
+        AudioUrl = audioUrl;
         DurationSeconds = durationSeconds;
         UpdatedAt = _timeProvider.GetLocalNow().DateTime;
     }
@@ -168,7 +168,7 @@ public class Episode : Entity
 
     public void SetAudioUrl(string audioUrl)
     {
-        AudioUrl = audioUrl ?? string.Empty;
+        AudioUrl = audioUrl;
         UpdatedAt = _timeProvider.GetLocalNow().DateTime;
     }
 }

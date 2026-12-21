@@ -16,8 +16,8 @@ public sealed record EpisodeResponse
     public DateTime CreatedAt { get; set; }
     public string Status { get; set; }
     public string Slug { get; set; } = string.Empty;
-    public int DurationSeconds { get; set; }
-    public string AudioUrl { get; set; } = string.Empty;
+    public int? DurationSeconds { get; set; }
+    public string? AudioUrl { get; set; }
     public int Number { get; set; }
     public CategoryResponse Category { get; set; }
     public long Views { get; set; }

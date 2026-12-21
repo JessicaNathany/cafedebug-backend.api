@@ -154,11 +154,11 @@ Record the PR check/run URL, main CI URL, commit SHA, Railway deployment ID/stat
 
 ## Public episode catalog schema rollout
 
-Use migration `001-public-episode-catalog` in the companion devstack repository under `database/mysql/cafedebugdb/migrations/`. Follow its expand, verified media backfill, and enforcement runbook against a restored copy of the target MySQL database before scheduling production. Production needs an approved online migration procedure if the existing `FULLTEXT` index prevents `LOCK=NONE`. The runbook's write-blocking variant is for disposable or backed-up local databases.
+Use the companion devstack under `database/mysql/cafedebugdb/migrations/`. For complete media follow `001-public-episode-catalog`. For historical gaps use the separate `production/README.md` maintenance path with nullable playback fields, versions and the guest cutover. Apply only one catalog enforcement path. Rehearse on a restored copy, budget for the write-blocking FULLTEXT rebuild and verify a compatible recovery plan before scheduling production.
 
 Coordinate the backend and admin editor releases. The new admin writer requires a direct audio URL and positive duration for new episodes. Pause legacy catalog writes during final catch-up and enforcement, then release the updated writer and editor before resuming writes. Verify the migration gate before deploying the backend because it reads the new columns in both public and admin queries.
 
-After rollout, smoke-test creating and editing an episode, the numeric redirect to its canonical slug, category filtering, accent-insensitive search, and audio playback.
+Before switching traffic, smoke-test public and authenticated reads with missing URL, missing duration and both missing. Verify unrelated edits preserve known values, playback works with a URL alone, and unavailable audio leaves the page readable. Check new episode creation, canonical redirects, category filtering and accent-insensitive search. Use the deferred runbook's final enforcement only after all playback fields are verified.
 
 ## Rollback
 

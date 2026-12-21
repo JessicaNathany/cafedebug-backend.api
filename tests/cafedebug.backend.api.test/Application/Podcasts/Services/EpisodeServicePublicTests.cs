@@ -322,8 +322,10 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
 
     [Theory]
     [InlineData(null, 120)]
+    [InlineData("https://example.com/audio.mp3", null)]
+    [InlineData("invalid", 120)]
     [InlineData("https://example.com/audio.mp3", 0)]
-    public async Task CreateAsync_WhenAudioMetadataIsInvalid_DoesNotSave(string? audioUrl, int duration)
+    public async Task CreateAsync_WhenAudioMetadataIsInvalid_DoesNotSave(string? audioUrl, int? duration)
     {
         // Arrange
         var request = new EpisodeRequest

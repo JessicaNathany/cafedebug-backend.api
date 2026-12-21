@@ -32,7 +32,8 @@ Provide a public, high-throughput episode list and slug resolution API (`GET /ap
 ## Admin episode metadata
 
 - Create requires a direct HTTP(S) `audioUrl` and positive whole-second `durationSeconds`. An omitted `slug` is generated from the title and episode number.
-- Update preserves omitted public metadata. Supply a guest object with an empty name to clear the guest.
+- Public lists, public detail and admin reads return JSON null for unavailable `audioUrl` or `durationSeconds` independently. Missing playback fields never change visibility, pagination or credits.
+- An update preserves each omitted or null playback field, including an existing unknown value. Supply a valid URL or positive duration independently to fill a gap. The episode page URL is never a playback fallback.
 - The catalog interprets publication timestamps as UTC. Offset-bearing timestamps are normalized to UTC on write.
 
 ## Acceptance Criteria

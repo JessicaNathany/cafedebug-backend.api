@@ -55,7 +55,12 @@ public class EpisodeService(
         var category = await categoryRepository.GetByIdAsync(episode.CategoryId);
         if (category is null)
             return Result.Failure<Episode>(CategoryError.NotFound(request.CategoryId));
-        
+
+        if (request.AudioUrl is null)
+            return Result.Failure<Episode>(EpisodeError.InvalidAudioUrl());
+        if (request.DurationSeconds is null)
+            return Result.Failure<Episode>(EpisodeError.InvalidDuration("Duration must be greater than zero."));
+
         var metadata = await ApplyMetadataAsync(episode, request);
         if (metadata.IsFailure)
             return Result.Failure<Episode>(metadata.Error);
@@ -126,7 +131,7 @@ public class EpisodeService(
     private async Task<Result> ApplyMetadataAsync(Episode episode, EpisodeRequest request)
     {
         var audioUrl = request.AudioUrl?.Trim() ?? episode.AudioUrl;
-        if (!FluentValidationExtensions.IsValidHttpUrl(audioUrl))
+        if (audioUrl is not null && !FluentValidationExtensions.IsValidHttpUrl(audioUrl))
             return Result.Failure(EpisodeError.InvalidAudioUrl());
 
         var duration = request.DurationSeconds ?? episode.DurationSeconds;

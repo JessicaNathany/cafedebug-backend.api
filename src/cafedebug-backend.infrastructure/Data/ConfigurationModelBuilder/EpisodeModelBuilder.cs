@@ -85,11 +85,11 @@ public class EpisodeModelBuilder : IEntityTypeConfiguration<Episode>
             .HasDatabaseName("IX_Episode_Slug");
 
         builder.Property(e => e.AudioUrl)
-            .IsRequired()
+            .IsRequired(false)
             .HasColumnType("varchar(2000)");
 
         builder.Property(e => e.DurationSeconds)
-            .IsRequired()
+            .IsRequired(false)
             .HasColumnType("int");
 
         builder.HasIndex(e => new { e.Status, e.PublishedAt, e.Number })

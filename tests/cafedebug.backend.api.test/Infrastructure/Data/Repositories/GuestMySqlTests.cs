@@ -26,6 +26,42 @@ namespace cafedebug.backend.api.test.Infrastructure.Data.Repositories;
 public class GuestMySqlTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [MySqlFact]
+    public async Task DeferredPlayback_WhenBothFieldsAreNull_ReadsAndEditsTheEpisode()
+    {
+        await using var services = CreateServices();
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CafedebugContext>();
+        var service = scope.ServiceProvider.GetRequiredService<IEpisodeService>();
+        var category = new Category("Deferred playback");
+        db.Categories.Add(category);
+        await db.SaveChangesAsync();
+        var edit = GuestProfileTests.EpisodeEdit() with
+        {
+            Title = "Legacy audio", CategoryId = category.Id, AudioUrl = null, DurationSeconds = null
+        };
+        var episode = edit.ToEpisode(TimeProvider.System);
+        episode.SetSlug(EpisodeSlug.Create("legacy-audio").Value);
+        db.Episodes.Add(episode);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var admin = (await service.GetByIdAsync(episode.Id)).Value;
+        var detail = (await service.GetPublicEpisodeBySlugAsync(episode.Slug)).Value;
+        var list = (await service.GetPublicEpisodesAsync(new PublicEpisodePageRequest { Category = category.Key })).Value;
+        var saved = (await service.UpdateAsync(episode.Id, edit with { Title = "Corrected" })).Value;
+
+        admin.AudioUrl.ShouldBeNull();
+        admin.DurationSeconds.ShouldBeNull();
+        detail.AudioUrl.ShouldBeNull();
+        detail.DurationSeconds.ShouldBeNull();
+        list.Items.Single().AudioUrl.ShouldBeNull();
+        list.Items.Single().DurationSeconds.ShouldBeNull();
+        saved.Title.ShouldBe("Corrected");
+        saved.AudioUrl.ShouldBeNull();
+        saved.DurationSeconds.ShouldBeNull();
+    }
+
+    [MySqlFact]
     public async Task HttpWorkflow_CreditsProfilesAndPublicReadsRoundTripThroughMySql()
     {
         var connection = Environment.GetEnvironmentVariable("CAFEDEBUG_GUEST_TEST_DB")!;

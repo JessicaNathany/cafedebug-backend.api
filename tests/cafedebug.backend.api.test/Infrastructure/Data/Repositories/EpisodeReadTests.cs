@@ -21,6 +21,45 @@ public class EpisodeReadTests
 {
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(null, 120)]
+    [InlineData("https://example.com/audio.mp3", null)]
+    public async Task UpdateAsync_WhenPlaybackIsIncomplete_PreservesKnownFieldsAndAllowsBackfill(
+        string? audioUrl, int? duration)
+    {
+        await using var services = CreateServices();
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CafedebugContext>();
+        var service = scope.ServiceProvider.GetRequiredService<EpisodeService>();
+        var request = GuestProfileTests.EpisodeEdit();
+        var episode = request.ToEpisode(_clock);
+        episode.SetCategory(new Category("Interviews"));
+        episode.UpdateMetadata(EpisodeSlug.Create("legacy").Value, audioUrl, duration);
+        db.Episodes.Add(episode);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var edit = await service.UpdateAsync(episode.Id, request with
+        {
+            Title = "Edited", AudioUrl = null, DurationSeconds = null
+        });
+        edit.Value.Version.ShouldBe(2);
+        edit.Value.AudioUrl.ShouldBe(audioUrl);
+        edit.Value.DurationSeconds.ShouldBe(duration);
+        var page = (await service.GetPublicEpisodesAsync(new PublicEpisodePageRequest())).Value;
+        page.Items.Single().AudioUrl.ShouldBe(audioUrl);
+        page.Items.Single().DurationSeconds.ShouldBe(duration);
+
+        var filled = await service.UpdateAsync(episode.Id, request with
+        {
+            Version = 2, AudioUrl = audioUrl is null ? request.AudioUrl : null,
+            DurationSeconds = duration is null ? request.DurationSeconds : null
+        });
+        filled.Value.AudioUrl.ShouldBe(audioUrl ?? request.AudioUrl);
+        filled.Value.DurationSeconds.ShouldBe(duration ?? request.DurationSeconds);
+    }
+
     [Fact]
     public async Task ScheduledRelease_ExpiresEmptyGuestPageAtUtcDeadline()
     {

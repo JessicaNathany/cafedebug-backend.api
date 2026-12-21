@@ -98,7 +98,13 @@ The disposable MySQL container, cloned volume, temporary credentials and dumps w
 | Both exported identity maps | `b55200dca242cd106bbb5cb40bce12f7db1a1ba709ee6ee46feec042787dcb79` |
 | Edited, preserved and recovered catalog dumps | `5d863d6417fc9285cc8fa75da0cfed1bc9a771d20fd6c88080dbdde637803504` |
 
+## Deferred playback compatibility
+
+A later Release run passed 312 regular tests and 13 disposable MySQL tests. The MySQL runner exercises the original 12 cases against the strict schema, then relaxes only the two playback columns in the same disposable database. The additional case reads a legacy episode through public list, detail and admin services and edits its title with both playback fields still null.
+
+The local web build passed 90 tests. Chromium checked the homepage, catalog and all four combinations of audio URL and duration against a loopback API and synthetic MySQL catalog at 1440, 768 and 390 pixels wide. Playback with only a URL acquired the file duration and continued during navigation to an unavailable episode. This run did not verify editing incomplete episodes through the separate admin UI.
+
 ## Remaining release gates
 
-1. Verify media for every target episode, resolve invalid statuses and validate slugs. Never promote fixture values. Refresh the target inventory and secure editorial approval for any structured mappings or exclusions. Deferred description reviews alone do not block release.
+1. Resolve invalid statuses and validate slugs. For deferred playback, use the [nullable catalog procedure](../../../DEPLOYMENT.md#public-episode-catalog-schema-rollout) and validate compatible clients before cutover. Verify all media before restoring strict constraints. Never promote fixture values. Refresh the target inventory and secure editorial approval for any structured mappings or exclusions. Deferred description reviews alone do not block release.
 2. Confirm the target MySQL settings, disk budget, maintenance window and cache purge plan with the release operator. The local timings include no production traffic or downstream caches. Obtain separate approval before production work. Follow [ADR 0002](../../../docs/adr/0002-guest-catalog-cutover.md) and the companion migration 003 runbook.
