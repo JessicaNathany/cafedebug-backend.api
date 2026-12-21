@@ -1,6 +1,6 @@
 # Episode guest verification
 
-**Release decision — NO-GO.** Tickets 15 and 16 passed locally. The restored development catalog failed media and status checks. The [cutover and recovery rehearsal](#ticket-16-restored-catalog-rehearsal) used a prepared copy. Production was untouched.
+**Local release gates passed for nullable playback.** Tickets 15 and 16 passed locally. The [archive confirmation and rerun](#episode-117-archive-confirmation-and-release-gate-rerun) resolved the status of episode 117 and verified the corrected seed on a disposable restore. [Production release gates](#remaining-release-gates) remain open. Production was untouched.
 
 ## Tested working copies
 
@@ -104,7 +104,67 @@ A later Release run passed 312 regular tests and 13 disposable MySQL tests. The 
 
 The local web build passed 90 tests. Chromium checked the homepage, catalog and all four combinations of audio URL and duration against a loopback API and synthetic MySQL catalog at 1440, 768 and 390 pixels wide. Playback with only a URL acquired the file duration and continued during navigation to an unavailable episode. This run did not verify editing incomplete episodes through the separate admin UI.
 
+The final checkout recheck passed 312 regular Release tests and all 13 disposable MySQL tests at backend revision `a408af04e472c25b2ef7061b675b25bb51f49d40`. The web suite passed 90 tests and the admin suite passed 80 at UI revision `fbd3c4ce942cbb0f6b7e60e4dc2467a5b431f20f`. The restored-catalog measurements above are from the earlier rehearsal builds.
+
+## Nullable playback on the restored catalog
+
+On December 21, 2026, a fresh logical restore of `Category`, `Episode` and `Banner` took 1.413 s on disposable MySQL 8.0.46. The dump matched the earlier raw catalog SHA-256 above. The development source stayed stopped and its volume was mounted read-only during cloning. This rehearsal used the backend and UI revisions above and companion devstack revision `bc6c81578336b908728682373a3c06a83e66e209`.
+
+### Slugs and episode 117
+
+- Migration 001 generated slugs for all 209 episodes. All matched the lowercase hyphenated format, were unique under the MySQL collation and contained at least one non-digit character. The longest was 100 characters. The unique index passed the final schema gate. The public API returned a 301 from every one of the 208 visible numeric IDs, and each redirect target returned the matching episode with both playback fields null. The paginated catalog returned the same 208 slugs.
+- Episode ID `117` is stored as episode number `118`, titled `#115 Desenvolvimento Seguro`. Devstack commit `59ca313` seeded `7` in the legacy `Active` column. Commit `a0b433a` carried that value into `Status`. Publication was still unconfirmed during this rehearsal.
+- The uncorrected copy failed `MigrationGuard_chk_5` before the versions phase made any persistent schema changes. The ordered catalog dump remained byte-identical. Setting only this row to `draft` for that exercise made it available to the editor and kept both public routes, `/117` and `/ep-118-desenvolvimento-seguro`, at 404. The later rerun used the archive-confirmed `published` status.
+
+### Nullable migration
+
+The initial expansion was already present. With catalog writers and readers paused, a verified backup, and a header-only verified media manifest, the companion `production/assemble.py` applied `backfill`, `defer`, `versions`, `guest-tables`, `import`, `cutover` and `verify`. Independent reruns of `backfill` and `import` produced identical results. The cutover removed both legacy guest columns, kept FULLTEXT and the positive-duration constraint, and left both playback columns nullable. Other original episode data matched the pre-cutover snapshot taken after the exercise status correction. All 209 historical description reviews remained deferred and no structured credits were blocked.
+
+| Phase | Elapsed on the disposable copy |
+| --- | ---: |
+| Backfill | 126.0 ms |
+| Defer playback enforcement | 615.7 ms |
+| Add versions | 555.7 ms |
+| Create guest tables | 129.6 ms |
+| Import | 152.6 ms |
+| Cutover | 430.8 ms, including 334.352 ms for the legacy column ALTER |
+| Verify | 59.6 ms |
+
+These are elapsed times. The blocking lock span and peak disk use were unmeasured. The final `require` phase rejected the incomplete media manifest at `PlaybackGate_chk_2`, preserving the nullable definitions and all 209 original rows' missing playback values. Synthetic media was added only to separate fixtures after these checks.
+
+### Loopback API and Chromium smoke test
+
+The Release API and standalone Next.js builds served the migrated copy. The web build ID was `7OJ7FdoQ-TUX95QwlBEi_` and the admin build ID was `EOvFOpv2sPzcJl_rsK_ll`. The browser allowed only loopback requests.
+
+| Check | Observed result |
+| --- | --- |
+| Public homepage, catalog and detail | The catalog and detail handled all four audio URL and duration combinations. The homepage offered playback for the URL-only fixture. Detail showed “Áudio indisponível” when no URL was present. Chromium played the URL-only and complete fixtures and measured two seconds from the audio file. The web numeric route redirected to the canonical slug. |
+| Search and category | Searching `sao tome` within the fixture's category returned `Nullable São Tomé`. The same search in another category returned no rows. |
+| Admin editing | A signed-in editor saved a title change on a restored episode with both playback fields null. Separate URL-only and duration-only fixtures preserved their existing field when the editor left both inputs blank. ID 117 opened as a draft. |
+| Admin creation | The editor blocked submission with both playback fields missing. Supplying a direct URL and a positive duration returned HTTP 201. |
+
+The final database comparison confirmed that the 209 original episodes on the exercise copy still had both playback fields null and the raw cloned source still matched the verified backup.
+
+## Episode 117 archive confirmation and release gate rerun
+
+The public archive lists Café Debug's `#115 Desenvolvimento Seguro` on March 13, 2023. The title and date match local episode ID `117`, stored number `118`. The companion seed now uses `published` for that row and preserves its publication timestamp and other fields. [iVoox episode page](https://www.ivoox.com/en/115-desenvolvimento-seguro-audios-mp3_rf_104489124_1.html), [Podcast Republic archive](https://podcastrepublic.net/podcast/1367730836).
+
+- A full fresh schema and seed load passed on disposable MySQL 8.0.46. The seeded row had the expected ID, stored number, slug, timestamp and `published` status. The seeded catalog had zero unsupported statuses.
+- A fresh clone of the stopped development catalog restored in 0.495 s and matched the original raw dump hash. On the disposable restore, only ID 117's status was copied from the corrected seed after matching the ID, stored number, title and publication date. Its editorial timestamp stayed unchanged. Preflight found no unsupported statuses after the correction.
+- `backfill`, `defer`, `versions`, `guest-tables`, `import`, `cutover` and `verify` passed. The backfill and import reruns matched in separate sessions. All 209 slugs passed format and uniqueness checks and all episode versions started at 1. The cutover took 610.2 ms, including 503.878 ms for the legacy column ALTER. The lock span and peak disk usage were unmeasured. The strict `require` phase rejected the incomplete manifest at `PlaybackGate_chk_2`. The nullable path preserved both missing playback fields on all 209 original episodes. The 209 description reviews remained deferred and zero structured credits were blocked.
+- The Release API and standalone web and admin builds above passed loopback smoke tests. The public list returned all 209 originals and each numeric ID returned a 301 to its canonical detail. Chromium followed `/episodes/117` to `/episodes/ep-118-desenvolvimento-seguro` and showed the published episode with unavailable audio. Category filtering and accent-insensitive search passed. Synthetic URL-only and complete fixtures played in the browser. In admin, a metadata-only save on episode 117 preserved its `published` status and both null media fields. Blank inputs preserved existing partial values on separate fixtures. New episode creation required both media fields.
+- The final comparison found all 209 original rows still missing both media fields. The raw clone matched the original dump byte for byte. The disposable database, cloned volume and private working artifacts were removed, and the original development database stayed stopped.
+
+## Published playback manifest and strict enforcement rehearsal
+
+On December 21, 2026, all 209 catalog rows matched distinct publisher clips. The manifest has one HTTPS MP3 URL and one measured duration per episode ID. Each URL returned a valid `206` audio response. There were zero missing or unreachable media pairs. The local migration-format `media.csv` was kept outside Git with its row-level evidence and gap report. Its SHA-256 is `3afce2488d6d910d01ef729842546aecbbdf73b4c026e82573322fc395a31d51`. [Publisher RSS feed](https://www.omnycontent.com/d/playlist/f7f86f6a-2fbd-4ac7-ab53-b01900e5d187/06aad3f7-5237-465a-af7b-b03c0125d480/6e1f8df8-745a-4def-a379-b03c0125d4a5/podcast.rss).
+
+- After the nullable cutover and a verified fresh backup, the strict `require` batch completed in 552.0 ms on disposable MySQL 8.0.46. All 209 URL and duration pairs matched the manifest exactly. MySQL rejected null playback fields and zero duration. Episode metadata, slugs, versions, FULLTEXT and the guest tables were preserved. The source catalog stayed stopped throughout.
+- Chromium played and sought in seven sampled URLs. Five durations agreed within one second. ID 86 measured 3,352 seconds in the manifest and 3,412.376 seconds in the browser. ID 91 measured 3,453 seconds in the manifest and 3,513.678 seconds in the browser. The web player at the time used the stored duration as its seek limit. Triton can insert ads per request. [Triton Digital delivery documentation](https://help.tritondigital.com/docs/podcasting-faq).
+- The follow-up web fix passed 94 tests, lint, and the standalone build. Chromium served episode metadata from a loopback API fixture and played the actual archive MP3s. Both the detail and persistent players used the manifest fallback while the audio request was held, then switched to the browser's duration. For ID 86 the controls sought to 3,362 s and 3,369 s, beyond the 3,352 s fallback. For ID 91 they sought to 3,463 s and 3,470 s, beyond the 3,453 s fallback. Local fixtures also checked a shorter audio file and restarting the active episode without losing its measured duration.
+
 ## Remaining release gates
 
-1. Resolve invalid statuses and validate slugs. For deferred playback, use the [nullable catalog procedure](../../../DEPLOYMENT.md#public-episode-catalog-schema-rollout) and validate compatible clients before cutover. Verify all media before restoring strict constraints. Never promote fixture values. Refresh the target inventory and secure editorial approval for any structured mappings or exclusions. Deferred description reviews alone do not block release.
-2. Confirm the target MySQL settings, disk budget, maintenance window and cache purge plan with the release operator. The local timings include no production traffic or downstream caches. Obtain separate approval before production work. Follow [ADR 0002](../../../docs/adr/0002-guest-catalog-cutover.md) and the companion migration 003 runbook.
+1. Refresh the target inventory before deployment and rerun the status and slug gates. If the target contains the same invalid episode 117 row, handle the reviewed `published` correction separately before running the guarded migration. Secure editorial approval for any structured mappings or exclusions. Deferred description reviews alone do not block release.
+2. Follow the [nullable catalog procedure](../../../DEPLOYMENT.md#public-episode-catalog-schema-rollout). Verify media against the target catalog and include the verified web player fix for dynamic runtimes in any strict production rollout. Never promote fixture values.
+3. Confirm the target MySQL settings, disk budget, maintenance window and cache purge plan with the release operator. The local timings include no production traffic or downstream caches. Obtain separate approval before production work. Follow [ADR 0002](../../../docs/adr/0002-guest-catalog-cutover.md) and the companion migration 003 runbook.
