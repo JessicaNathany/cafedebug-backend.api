@@ -17,9 +17,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace cafedebug.backend.api.test.Api.Controllers;
+namespace cafedebug.backend.api.test.Api.Http.Fixtures;
 
-internal static class EpisodeHttpTestApp
+internal static class ApiContractTestApp
 {
     public static HttpClient CreateClient(this WebApplication app, bool authenticated = false)
     {
@@ -39,16 +39,15 @@ internal static class EpisodeHttpTestApp
     }
 
     public static async Task<WebApplication> StartAsync(IEpisodeService? episodeService = null,
-        AuthorizationPolicy? defaultPolicy = null, IGuestService? guestService = null, TimeProvider? clock = null,
-        Action<IServiceCollection>? configureServices = null)
+        AuthorizationPolicy? defaultPolicy = null, IGuestService? guestService = null, TimeProvider? clock = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.ResolveDependencies(new ConfigurationManager
         {
-            ["JwtSettings:Issuer"] = "episode-tests",
-            ["JwtSettings:Audience"] = "episode-tests",
+            ["JwtSettings:Issuer"] = "api-contract-tests",
+            ["JwtSettings:Audience"] = "api-contract-tests",
             ["JwtSettings:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
         });
         if (defaultPolicy != null)
@@ -57,7 +56,6 @@ internal static class EpisodeHttpTestApp
         builder.Services.AddApplicationServices();
         builder.Services.AddSingleton(clock ?? TimeProvider.System);
         builder.Services.AddSwaggerConfiguration();
-        configureServices?.Invoke(builder.Services);
         if (episodeService != null)
             builder.Services.AddSingleton(episodeService);
         if (guestService != null)

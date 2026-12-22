@@ -8,13 +8,14 @@ using cafedebug.backend.application.Podcasts.DTOs.Requests;
 using cafedebug_backend.domain.Podcasts.Errors;
 using cafedebug.backend.application.Podcasts.DTOs.Responses;
 using cafedebug.backend.application.Podcasts.Interfaces.Episodes;
+using cafedebug.backend.api.test.Api.Http.Fixtures;
 using cafedebug_backend.domain.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Moq;
 using Shouldly;
 using Xunit;
 
-namespace cafedebug.backend.api.test.Api.Controllers.Admin;
+namespace cafedebug.backend.api.test.Api.Http.Admin;
 
 public class EpisodesHttpTests
 {
@@ -26,15 +27,17 @@ public class EpisodesHttpTests
     public async Task Save_WithLegacyGuestEvenNull_ReturnsReplacementInstructions(string method, bool mixed)
     {
         var service = new Mock<IEpisodeService>();
-        await using var app = await EpisodeHttpTestApp.StartAsync(service.Object);
+        await using var app = await ApiContractTestApp.StartAsync(service.Object);
         using var client = app.CreateClient(authenticated: true);
         var body = EditBody();
         body["guest"] = mixed ? new { name = "Legacy" } : null!;
         body["version"] = 1;
         if (mixed)
             body["guestIds"] = new[] { 1 };
+
         using var response = method == "PUT" ? await client.PutAsJsonAsync($"{Route}/1", body)
             : await client.PostAsJsonAsync(Route, body);
+
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var error = (await response.Content.ReadFromJsonAsync<ValidationErrorResponse>()).ShouldNotBeNull();
         error.Errors["guest"].Single().ShouldContain("guestIds: []");
@@ -51,12 +54,14 @@ public class EpisodesHttpTests
         });
         service.Setup(s => s.UpdateAsync(1, It.IsAny<UpdateEpisodeRequest>()))
             .ReturnsAsync(Result.Failure<EpisodeResponse>(failure));
-        await using var app = await EpisodeHttpTestApp.StartAsync(service.Object);
+        await using var app = await ApiContractTestApp.StartAsync(service.Object);
         using var client = app.CreateClient(authenticated: true);
         var body = EditBody();
         body["version"] = 1;
         body["guestIds"] = new[] { 1, 1, 99 };
+
         using var response = await client.PutAsJsonAsync($"{Route}/1", body);
+
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var error = (await response.Content.ReadFromJsonAsync<ValidationErrorResponse>()).ShouldNotBeNull();
         error.Code.ShouldBe("ValidationError");
@@ -76,7 +81,7 @@ public class EpisodesHttpTests
         string method, string path, string? token = null)
     {
         // Arrange
-        await using var app = await EpisodeHttpTestApp.StartAsync(UnpublishedEpisodes());
+        await using var app = await ApiContractTestApp.StartAsync(UnpublishedEpisodes());
         using var client = app.CreateClient();
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (token != null)
@@ -99,7 +104,7 @@ public class EpisodesHttpTests
     {
         // Arrange
         var denyAccess = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(_ => false).Build();
-        await using var app = await EpisodeHttpTestApp.StartAsync(UnpublishedEpisodes(), denyAccess);
+        await using var app = await ApiContractTestApp.StartAsync(UnpublishedEpisodes(), denyAccess);
         using var client = app.CreateClient(authenticated: true);
 
         // Act
@@ -119,7 +124,7 @@ public class EpisodesHttpTests
     public async Task Get_WhenAuthenticated_ReturnsUnpublishedCreditsWithNoStore(string path, params string[] guests)
     {
         // Arrange
-        await using var app = await EpisodeHttpTestApp.StartAsync(UnpublishedEpisodes());
+        await using var app = await ApiContractTestApp.StartAsync(UnpublishedEpisodes());
         using var client = app.CreateClient(authenticated: true);
 
         // Act
@@ -135,38 +140,32 @@ public class EpisodesHttpTests
             episode.GetProperty("version").GetInt64().ShouldBe(1L);
     }
 
-    [Fact]
-    public async Task OpenApi_AdminEpisodeOperations_DocumentUnauthorizedAndForbiddenResponses()
+    [Theory]
+    [InlineData(Route, "get")]
+    [InlineData(Route, "post")]
+    [InlineData(Route + "/{id}", "get")]
+    [InlineData(Route + "/{id}", "put")]
+    [InlineData(Route + "/{id}", "delete")]
+    public async Task OpenApi_AdminEpisodeOperation_DocumentsUnauthorizedAndForbiddenResponses(string path, string method)
     {
         // Arrange
-        await using var app = await EpisodeHttpTestApp.StartAsync(UnpublishedEpisodes());
+        await using var app = await ApiContractTestApp.StartAsync();
         using var client = app.CreateClient();
 
         // Act
         var document = await client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
 
         // Assert
-        var paths = document.GetProperty("paths");
-        var collection = paths.GetProperty(Route);
-        var item = paths.GetProperty(Route + "/{id}");
-        var operations = new[]
-        {
-            collection.GetProperty("get"), collection.GetProperty("post"),
-            item.GetProperty("get"), item.GetProperty("put"), item.GetProperty("delete")
-        };
-        foreach (var operation in operations)
-        {
-            var responses = operation.GetProperty("responses");
-            responses.TryGetProperty("401", out _).ShouldBeTrue();
-            responses.TryGetProperty("403", out _).ShouldBeTrue();
-        }
+        var responses = document.GetProperty("paths").GetProperty(path).GetProperty(method).GetProperty("responses");
+        responses.TryGetProperty("401", out _).ShouldBeTrue();
+        responses.TryGetProperty("403", out _).ShouldBeTrue();
     }
 
     [Fact]
     public async Task OpenApi_EpisodeEdits_DocumentVersionAndConflictContract()
     {
         // Arrange
-        await using var app = await EpisodeHttpTestApp.StartAsync(UnpublishedEpisodes());
+        await using var app = await ApiContractTestApp.StartAsync();
         using var client = app.CreateClient();
 
         // Act
@@ -199,7 +198,7 @@ public class EpisodesHttpTests
     {
         // Arrange
         var service = new Mock<IEpisodeService>();
-        await using var app = await EpisodeHttpTestApp.StartAsync(service.Object);
+        await using var app = await ApiContractTestApp.StartAsync(service.Object);
         using var client = app.CreateClient(authenticated: true);
         var body = EditBody();
         if (version != null)
@@ -214,32 +213,46 @@ public class EpisodesHttpTests
     }
 
     [Fact]
-    public async Task Save_WhenCreatedThenEdited_ReturnsInitialAndUpdatedVersions()
+    public async Task Create_WithValidBody_ReturnsInitialVersion()
     {
         // Arrange
         var service = new Mock<IEpisodeService>();
         service.Setup(s => s.CreateAsync(It.IsAny<EpisodeRequest>()))
             .ReturnsAsync(Result.Success(new EpisodeResponse { Id = 41, Version = 1 }));
-        service.Setup(s => s.UpdateAsync(41, It.Is<UpdateEpisodeRequest>(r => r.Version == 1)))
-            .ReturnsAsync(Result.Success(new EpisodeResponse { Id = 41, Version = 2 }));
-        await using var app = await EpisodeHttpTestApp.StartAsync(service.Object);
+        await using var app = await ApiContractTestApp.StartAsync(service.Object);
         using var client = app.CreateClient(authenticated: true);
         var body = EditBody();
         body["audioUrl"] = "https://example.com/episode.mp3";
         body["durationSeconds"] = 120;
 
         // Act
-        using var created = await client.PostAsJsonAsync(Route, body);
-        var initial = await created.Content.ReadFromJsonAsync<JsonElement>();
-        body["version"] = initial.GetProperty("version").GetInt64();
-        body["title"] = "Corrected title";
-        using var updated = await client.PutAsJsonAsync($"{Route}/41", body);
+        using var response = await client.PostAsJsonAsync(Route, body);
 
         // Assert
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        initial.GetProperty("version").GetInt64().ShouldBe(1L);
-        updated.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var saved = await updated.Content.ReadFromJsonAsync<JsonElement>();
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        created.GetProperty("version").GetInt64().ShouldBe(1L);
+    }
+
+    [Fact]
+    public async Task Update_WithCurrentVersion_ReturnsNextVersion()
+    {
+        // Arrange
+        var service = new Mock<IEpisodeService>();
+        service.Setup(s => s.UpdateAsync(41, It.Is<UpdateEpisodeRequest>(r => r.Version == 1)))
+            .ReturnsAsync(Result.Success(new EpisodeResponse { Id = 41, Version = 2 }));
+        await using var app = await ApiContractTestApp.StartAsync(service.Object);
+        using var client = app.CreateClient(authenticated: true);
+        var body = EditBody();
+        body["version"] = 1;
+        body["title"] = "Corrected title";
+
+        // Act
+        using var response = await client.PutAsJsonAsync($"{Route}/41", body);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var saved = await response.Content.ReadFromJsonAsync<JsonElement>();
         saved.GetProperty("version").GetInt64().ShouldBe(2L);
     }
 
@@ -250,7 +263,7 @@ public class EpisodesHttpTests
         var service = new Mock<IEpisodeService>();
         service.Setup(s => s.UpdateAsync(41, It.Is<UpdateEpisodeRequest>(r => r.Version == 2)))
             .ReturnsAsync(Result.Failure<EpisodeResponse>(EpisodeError.VersionConflict(3)));
-        await using var app = await EpisodeHttpTestApp.StartAsync(service.Object);
+        await using var app = await ApiContractTestApp.StartAsync(service.Object);
         using var client = app.CreateClient(authenticated: true);
         var body = EditBody();
         body["version"] = 2;
@@ -271,7 +284,7 @@ public class EpisodesHttpTests
     {
         // Arrange
         var service = new Mock<IEpisodeService>();
-        await using var app = await EpisodeHttpTestApp.StartAsync(service.Object);
+        await using var app = await ApiContractTestApp.StartAsync(service.Object);
         using var client = app.CreateClient(authenticated: true);
 
         // Act
@@ -283,23 +296,36 @@ public class EpisodesHttpTests
     }
 
     [Fact]
-    public async Task Delete_WhenStale_ReturnsConflictAndAcceptsCurrentVersion()
+    public async Task Delete_WhenStale_ReturnsConflictWithCurrentVersion()
     {
         // Arrange
         var service = new Mock<IEpisodeService>();
         service.Setup(s => s.DeleteAsync(41, 2)).ReturnsAsync(Result.Failure(EpisodeError.VersionConflict(3)));
-        service.Setup(s => s.DeleteAsync(41, 3)).ReturnsAsync(Result.Success());
-        await using var app = await EpisodeHttpTestApp.StartAsync(service.Object);
+        await using var app = await ApiContractTestApp.StartAsync(service.Object);
         using var client = app.CreateClient(authenticated: true);
 
         // Act
-        using var stale = await client.DeleteAsync($"{Route}/41?version=2");
-        using var current = await client.DeleteAsync($"{Route}/41?version=3");
+        using var response = await client.DeleteAsync($"{Route}/41?version=2");
 
         // Assert
-        await AssertVersionConflict(stale);
-        current.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await current.Content.ReadAsStringAsync()).ShouldBeEmpty();
+        await AssertVersionConflict(response);
+    }
+
+    [Fact]
+    public async Task Delete_WithCurrentVersion_ReturnsNoContent()
+    {
+        // Arrange
+        var service = new Mock<IEpisodeService>();
+        service.Setup(s => s.DeleteAsync(41, 3)).ReturnsAsync(Result.Success());
+        await using var app = await ApiContractTestApp.StartAsync(service.Object);
+        using var client = app.CreateClient(authenticated: true);
+
+        // Act
+        using var response = await client.DeleteAsync($"{Route}/41?version=3");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await response.Content.ReadAsStringAsync()).ShouldBeEmpty();
     }
 
     private static async Task AssertVersionConflict(HttpResponseMessage response)

@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup Condition="'$(CodeQualityReportDirectory)' != '' and '$(TargetFramework)' != ''">
+    <CodeQualityProjectDirectory>$(CodeQualityReportDirectory)/$(MSBuildProjectName)/$(TargetFramework)</CodeQualityProjectDirectory>
+    <ErrorLog>$(CodeQualityProjectDirectory)/diagnostics.sarif,version=2.1</ErrorLog>
+  </PropertyGroup>
+  <Target Name="PrepareCodeQualityReport" BeforeTargets="CoreCompile" Condition="'$(CodeQualityProjectDirectory)' != ''">
+    <MakeDir Directories="$(CodeQualityProjectDirectory)" />
+  </Target>
+</Project>

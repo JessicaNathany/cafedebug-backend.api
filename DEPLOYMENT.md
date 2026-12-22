@@ -94,17 +94,19 @@ Rotate credentials by creating a second access key for the dedicated identity, u
 
 ## CI and pull requests
 
-`CI` runs on PRs targeting `main` and on pushes to `main`. Its single `Build & Test` job:
+`CI` runs on PRs targeting `main` and on pushes to `main`. The required `Build & Test` job runs the following checks.
 
 1. Uses the SDK from `global.json` and caches NuGet packages.
 2. Restores the solution with direct and transitive dependency auditing. High/critical vulnerabilities (`NU1903`/`NU1904`) and audit retrieval failures (`NU1900`) fail CI. Lower severity vulnerabilities remain warnings.
-3. Builds Release once, then runs the existing test project without rebuilding/restoring.
-4. Collects coverage through `coverlet.collector` with `--collect:"XPlat Code Coverage"`.
-5. Publishes a test/coverage summary and separate `test-results` (TRX) and `coverage-results` (Cobertura) artifacts, including after test failures.
+3. Builds Release once and collects per-project compiler and .NET analyzer diagnostics as SARIF. It then runs the fast project and the Testcontainers MySQL integration project from that build.
+4. Collects coverage for each test project and merges production line and branch hits across both suites. The metrics exclude test assemblies and generated source files.
+5. Publishes test results, coverage, and active analyzer diagnostics in the job summary. Open `test-results` for the per-suite TRX files, `coverage-results` for the raw and merged data and HTML coverage report, and `code-quality-results` for the full SARIF files. Available reports are uploaded after failures.
 
-There is no minimum coverage percentage. Missing or unreadable reports fail reporting explicitly. Reports cannot conceal a failing test run. Superseded PR runs are cancelled; main runs use distinct concurrency groups and are not cancelled by later commits. Jobs have a 20-minute timeout and read-only repository permissions.
+Failed tests, integration skips, and missing or unreadable reports fail the check. Coverage and analyzer warnings are informational. Superseded PR runs are cancelled. Main runs use distinct concurrency groups and finish independently. `Build & Test` has a 20-minute timeout and read-only repository permissions.
 
-No GitHub Actions job builds/publishes a Docker image, creates a draft release, or connects to EC2. Railway performs the production image build. GitHub releases are created manually for intentional version milestones.
+Railway performs its production image build. GitHub releases are created manually for intentional version milestones.
+
+If this refactor breaks the required check, revert the test-project and reporting changes together and rerun `Build & Test`. Preserve the existing status-check name, workflow triggers, and unrelated workflow steps. Review the job summary and available artifacts before rolling forward.
 
 ## Protect main
 
@@ -136,7 +138,7 @@ Inspect existing rulesets first and update an equivalent rule instead of creatin
 1. Verify the service source and target branch in the table above. The Railway GitHub integration must have access to Jessica's repository and a project member must have contributor access.
 2. Enable automatic deployments and **Wait for CI** in the service settings. The `push: main` workflow is required for this gate.
 3. Set `PORT=8080`, health check `/health/ready`, and timeout 300 seconds. Preserve all unrelated settings. Setting changes should not launch an unvalidated deployment; apply them without redeploying while preparing the PR.
-4. Verify the PR's `Build & Test` run, both artifacts, and summary. Activate branch protection before merge.
+4. Verify the PR's `Build & Test` run, its three report artifacts, and the summary. Activate branch protection before merge.
 5. After an approved squash merge, verify the main push CI succeeds before Railway starts the deployment. Failed CI must prevent automatic deployment.
 6. Verify the Railway deployment commit matches the merged main commit and readiness passes before traffic switches.
 7. Check the public readiness endpoint without printing its response body:

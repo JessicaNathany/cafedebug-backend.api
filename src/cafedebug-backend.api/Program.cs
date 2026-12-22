@@ -9,10 +9,18 @@ using cafedebug.backend.application.Common.Extensions;
 using DotNetEnv;
 using Microsoft.AspNetCore.Mvc;
 
-// Load the .env file
-Env.Load();
+var isIntegrationTest = args.Contains($"--{HostDefaults.EnvironmentKey}={Program.IntegrationTestEnvironment}");
+if (!isIntegrationTest)
+    Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (isIntegrationTest)
+{
+    // The test host supplies all application settings before service registration.
+    builder.Configuration.Sources.Clear();
+    builder.Configuration.AddCommandLine(args);
+}
 
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -82,3 +90,8 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.Run();
+
+internal partial class Program
+{
+    internal const string IntegrationTestEnvironment = "IntegrationTests";
+}

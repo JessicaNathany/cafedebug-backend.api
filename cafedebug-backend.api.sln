@@ -23,6 +23,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Application", "Application"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "cafedebug.backend.application", "src\cafedebug.backend.application\cafedebug.backend.application.csproj", "{3AA801F1-1C0A-4F54-8C25-1E421D954F4C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "cafedebug.backend.api.integration.test", "tests\cafedebug.backend.api.integration.test\cafedebug.backend.api.integration.test.csproj", "{A1E6E9CD-931D-4675-AFA3-5ACC41A1C42A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -49,6 +51,10 @@ Global
 		{3AA801F1-1C0A-4F54-8C25-1E421D954F4C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3AA801F1-1C0A-4F54-8C25-1E421D954F4C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3AA801F1-1C0A-4F54-8C25-1E421D954F4C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1E6E9CD-931D-4675-AFA3-5ACC41A1C42A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1E6E9CD-931D-4675-AFA3-5ACC41A1C42A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1E6E9CD-931D-4675-AFA3-5ACC41A1C42A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1E6E9CD-931D-4675-AFA3-5ACC41A1C42A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -59,6 +65,7 @@ Global
 		{CB22F7F3-F3E5-45C0-9182-0514A29BC1F9} = {214E084E-20ED-4C92-BF94-3BA09A51BD88}
 		{116770D9-C062-44DB-AAAA-07FB30E0EC04} = {F3701FE9-0C98-4C96-8866-B61476A21B14}
 		{3AA801F1-1C0A-4F54-8C25-1E421D954F4C} = {BA21CF19-4C76-4888-82AA-5247C5FD1428}
+		{A1E6E9CD-931D-4675-AFA3-5ACC41A1C42A} = {F3701FE9-0C98-4C96-8866-B61476A21B14}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {EFD7D8E8-3696-4364-9B9A-14808639B620}
