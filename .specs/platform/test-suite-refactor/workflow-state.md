@@ -2,7 +2,7 @@
 
 ## State
 
-**Review approved.** T01–T09 are complete. T10 tracks GitHub Actions validation on [catalog PR #89](https://github.com/JessicaNathany/cafedebug-backend.api/pull/89).
+**Review approved.** T01–T10 are complete. The refactor passed hosted validation on [catalog PR #89](https://github.com/JessicaNathany/cafedebug-backend.api/pull/89).
 
 ## Classification and skills
 
@@ -60,6 +60,6 @@
 | AC6 | SARIF report validation now requires arrays for runs and results. All six project reports were generated. Ten reporting regression tests and `actionlint` passed. |
 | AC7 | Verified contributor commands, artifact names, permissions, audit gates, and rollback guidance. The upstream schema snapshot matches its documented SHA-256, including its original whitespace. The review worktree excludes the separate OpenAPI and Postman changes. |
 
-## Remaining validation
+## Hosted validation
 
-Verify the `Build & Test` run for the refactor commit on PR #89 under T10. Record the run URL, required check result, artifact uploads, and fork PR reporting behavior. The clean local CI reproduction wrote `TestResults/review-summary.md`, per-suite TRX and coverage, merged HTML, and per-project SARIF.
+The [Build & Test run](https://github.com/JessicaNathany/cafedebug-backend.api/actions/runs/50944957981) passed for `b252a33` on a fork pull request targeting `main`. Both suites and all three uploads succeeded in 1 minute 44 seconds. The downloaded TRX files recorded 327 fast tests and 46 MySQL tests with zero skips, including all three incompatible schemas. The coverage artifact contained both suites' raw data and merged Cobertura and HTML with 79.10% line coverage and 67.04% branch coverage. The code quality artifact contained six SARIF 2.1 reports. Partial-report behavior was verified locally with failed test and invalid report inputs. The rollback procedure remains in the [deployment guide](../../../DEPLOYMENT.md#ci-and-pull-requests).
