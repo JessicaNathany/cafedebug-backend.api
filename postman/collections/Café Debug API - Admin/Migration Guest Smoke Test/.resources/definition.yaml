@@ -1,0 +1,19 @@
+$kind: collection
+description: Run in order with Café Debug Local. Creates two guests and a published episode, verifies the public guest order, then deletes all three records.
+order: 3000
+auth:
+  type: bearer
+  credentials:
+    token: '{{migrationTestAccessToken}}'
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      const baseUrl = pm.variables.replaceIn("{{baseUrl}}");
+      const url = pm.variables.replaceIn(pm.request.url.toString());
+      if (baseUrl !== "https://localhost:7211" || !url.startsWith(baseUrl + "/api/v1/")) {
+          console.warn("Select Café Debug Local before running the migration test.");
+          pm.execution.skipRequest();
+      } else if (pm.info.requestName !== "Sign in for migration test" && !pm.variables.get("migrationTestAccessToken")) {
+          console.warn("The migration test sign-in must pass before running the remaining requests.");
+          pm.execution.skipRequest();
+      }

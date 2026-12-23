@@ -1,0 +1,26 @@
+$kind: http-request
+method: POST
+url: '{{baseUrl}}/api/v1/admin/guests'
+order: 3000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{migrationTestGuestBName}}",
+      "jobTitle": "Test guest"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Test guest B was created with an ID and version", () => {
+          pm.response.to.have.status(201);
+          const guest = pm.response.json();
+          pm.expect(guest.id).to.be.a("number").and.greaterThan(0);
+          pm.expect(guest.version).to.be.a("number").and.greaterThan(0);
+          pm.variables.set("migrationTestGuestBId", guest.id);
+          pm.variables.set("migrationTestGuestBVersion", guest.version);
+          console.info("Created test guest B, ID " + guest.id + " at version " + guest.version);
+          pm.expect(guest.name).to.equal(pm.variables.get("migrationTestGuestBName"));
+      });

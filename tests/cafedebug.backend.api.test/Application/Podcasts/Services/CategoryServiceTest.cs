@@ -3,6 +3,7 @@ using cafedebug.backend.api.test.Shared.Mocks.Podcasts;
 using cafedebug.backend.api.test.Shared.Setups.Podcasts;
 using cafedebug.backend.api.test.Shared.Verifications.Podcasts;
 using cafedebug.backend.application.Podcasts.Services;
+using cafedebug.backend.application.Common.Interfaces;
 using cafedebug_backend.domain.Podcasts;
 using cafedebug_backend.domain.Podcasts.Repositories;
 using cafedebug_backend.domain.Shared.Errors;
@@ -15,6 +16,7 @@ namespace cafedebug.backend.api.test.Application.Podcasts.Services;
 public class CategoryServiceTest : BaseTest
 {
     private readonly CategoryService _categoryService;
+    private readonly Mock<ICacheService> _cache = new();
 
     private readonly CategoryTestDataMock _categoryTestDataMock;
     private readonly CategoryRepositoryMockSetup _categoryRepositoryMockSetup;
@@ -26,7 +28,8 @@ public class CategoryServiceTest : BaseTest
 
         var categoryRepository = new Mock<ICategoryRepository>();
 
-        _categoryService = new CategoryService(categoryRepository.Object);
+        _categoryService = new CategoryService(categoryRepository.Object, _cache.Object,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CategoryService>.Instance);
         _categoryRepositoryMockSetup = new CategoryRepositoryMockSetup(categoryRepository);
         _categoryVerifications = new CategoryRepositoryVerifications(categoryRepository);
     }
@@ -94,6 +97,21 @@ public class CategoryServiceTest : BaseTest
         _categoryVerifications.VerifyCategoryExistenceChecked(Times.Once());
         _categoryVerifications.VerifyCategoryRetrieved(It.IsAny<int>(), Times.Never());
         _categoryVerifications.VerifyCategorySaved(Times.Never());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenCacheFails_KeepsCategorySaveAndRetriesEpisodeEvictionOnly()
+    {
+        _categoryRepositoryMockSetup.GetCategoryById(_categoryTestDataMock.CreateCategory(15));
+        _categoryRepositoryMockSetup.CategoryUpdate();
+        _cache.Setup(c => c.RemoveByTagAsync("episodes", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TimeoutException());
+
+        var saved = await _categoryService.UpdateAsync(_categoryTestDataMock.CreateCategoryRequest(), 15);
+
+        saved.IsSuccess.ShouldBeTrue();
+        _categoryVerifications.VerifyCategoryUpdated(Times.Once());
+        _cache.Verify(c => c.RemoveByTagAsync("episodes", It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]

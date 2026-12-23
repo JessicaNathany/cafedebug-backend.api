@@ -1,4 +1,4 @@
-﻿namespace cafedebug_backend.infrastructure.Constants;
+namespace cafedebug_backend.infrastructure.Constants;
 
 public class InsfrastructureConstants
 {

@@ -14,6 +14,8 @@ public class CafedebugContext(DbContextOptions<CafedebugContext> options) : DbCo
 {
     public DbSet<Banner> Banners { get; set; }
     public DbSet<Episode> Episodes { get; set; }
+    public DbSet<Guest> Guests { get; set; }
+    public DbSet<GuestAppearance> EpisodeGuests { get; set; }
     public DbSet<TeamMember> TeamMembers { get; set; }
     public DbSet<Category> Categories { get; set; }
     public DbSet<Contact> Contacts { get; set; }
@@ -23,8 +25,11 @@ public class CafedebugContext(DbContextOptions<CafedebugContext> options) : DbCo
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CafedebugContext).Assembly);
 
-        foreach (var relationship in modelBuilder.Model.GetEntityTypes()
-                     .SelectMany(e => e.GetForeignKeys())) relationship.DeleteBehavior = DeleteBehavior.ClientSetNull;
+        foreach (var relationship in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
+        {
+            if (!relationship.IsOwnership && relationship.DeclaringEntityType.ClrType != typeof(GuestAppearance))
+                relationship.DeleteBehavior = DeleteBehavior.ClientSetNull;
+        }
 
         base.OnModelCreating(modelBuilder);
     }

@@ -6,7 +6,7 @@ public static class FluentValidationExtensions
 {
     public static IRuleBuilderOptions<T, string?> IsValidUrl<T>(this IRuleBuilder<T, string?> ruleBuilder)
     {
-        return ruleBuilder.Must(BeAValidUrl);
+        return ruleBuilder.Must(IsValidHttpUrl);
     }
 
     public static IRuleBuilderOptions<T, string?> IsImageUrl<T>(this IRuleBuilder<T, string?> ruleBuilder)
@@ -14,7 +14,7 @@ public static class FluentValidationExtensions
         return ruleBuilder.Must(BeAnImageUrl);
     }
 
-    private static bool BeAValidUrl(string? url)
+    internal static bool IsValidHttpUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url))
             return false;

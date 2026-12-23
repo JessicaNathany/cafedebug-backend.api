@@ -21,7 +21,7 @@ public class EpisodeRepositoryVerifications(Mock<IEpisodeRepository> episodeRepo
     
     public void VerifyEpisodeUpdated(Times times)
     {
-        episodeRepository.Verify(x => x.UpdateAsync(It.IsAny<Episode>()), times);
+        episodeRepository.Verify(x => x.SaveEditAsync(It.IsAny<Episode>()), times);
     }
     
     public void VerifyEpisodeRetrieved(int episodeId, Times times)
@@ -31,12 +31,12 @@ public class EpisodeRepositoryVerifications(Mock<IEpisodeRepository> episodeRepo
     
     public void VerifyEpisodeDeleted(Episode episode, Times once)
     {
-        episodeRepository.Verify(x => x.DeleteAsync(episode), once);
+        episodeRepository.Verify(x => x.RemoveEpisodeAsync(episode), once);
     }
 
     public void VerifyEpisodePageListRetrieved(string? search, int page, int pageSize,
         string? sortBy, bool descending, Times times)
     {
-        episodeRepository.Verify(x => x.GetPageList(search, page, pageSize, sortBy, descending, CancellationToken.None), times);
+        episodeRepository.Verify(x => x.GetPageList(search, page, pageSize, sortBy, descending, null, CancellationToken.None), times);
     }
 }

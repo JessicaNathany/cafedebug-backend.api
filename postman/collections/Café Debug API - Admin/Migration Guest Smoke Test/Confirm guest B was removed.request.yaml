@@ -1,0 +1,11 @@
+$kind: http-request
+method: GET
+url: '{{baseUrl}}/api/v1/admin/guests/{{migrationTestGuestBId}}'
+order: 11000
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.variables.get("migrationTestGuestBId")) pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test("Deleted test guest B returns 404 in the admin API", () => pm.response.to.have.status(404));

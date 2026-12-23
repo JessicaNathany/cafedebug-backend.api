@@ -7,50 +7,54 @@ namespace cafedebug_backend.api.Infrastructure.HealthChecks;
 public class DatabaseHealthCheck(CafedebugContext context, ILogger<DatabaseHealthCheck> logger)
     : IHealthCheck
 {
-    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context1,
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext healthContext,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            // Check if a database can be connected
-            var canConnect = await context.Database.CanConnectAsync(cancellationToken);
+            // Probe the mapped columns even on an empty catalog, without materializing rows.
+            await context.Episodes.AsNoTracking().Take(0).ToListAsync(cancellationToken);
+            await context.Categories.AsNoTracking().Take(0).ToListAsync(cancellationToken);
+            await context.Guests.AsNoTracking().Take(0).ToListAsync(cancellationToken);
+            await context.EpisodeGuests.AsNoTracking().Take(0).ToListAsync(cancellationToken);
 
-            if (!canConnect)
+            var cutoverComplete = await context.Database.SqlQueryRaw<int>(
+                """
+                SELECT (
+                    NOT EXISTS (
+                        SELECT 1 FROM information_schema.COLUMNS
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Episode'
+                          AND COLUMN_NAME IN ('GuestName', 'GuestAvatarUrl')
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM information_schema.TABLES
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'GuestImport'
+                    )
+                    AND EXISTS (
+                        SELECT 1 FROM information_schema.STATISTICS
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Episode' AND INDEX_TYPE = 'FULLTEXT'
+                        GROUP BY INDEX_NAME
+                        HAVING GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) = 'Title,Description'
+                    )
+                ) AS `Value`
+                """).SingleAsync(cancellationToken);
+            if (cutoverComplete != 1)
             {
-                logger.LogWarning("Database connection failed");
-                return HealthCheckResult.Unhealthy(
-                    "Database connection failed",
-                    exception: null,
-                    data: new Dictionary<string, object>
-                    {
-                        { "ConnectionString", context.Database.GetConnectionString() ?? "Not configured" }
-                    });
+                logger.LogWarning("Database readiness failed because guest cutover or the episode search index is incomplete");
+                return HealthCheckResult.Unhealthy("Catalog schema is not ready");
             }
 
-            // Execute a simple query to verify a database is responsive
-            var episodeCount = await context.Episodes.CountAsync(cancellationToken);
-
-            logger.LogDebug("Database health check successful. Episodes count: {Count}", episodeCount);
-
-            return HealthCheckResult.Healthy(
-                "Database is healthy",
-                data: new Dictionary<string, object>
-                {
-                    { "EpisodeCount", episodeCount },
-                    { "Database", context.Database.GetDbConnection().Database }
-                });
+            return HealthCheckResult.Healthy("Catalog schema is ready");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Database health check failed");
 
-            return HealthCheckResult.Unhealthy(
-                "Database health check failed",
-                exception: ex,
-                data: new Dictionary<string, object>
-                {
-                    { "Error", ex.Message }
-                });
+            return HealthCheckResult.Unhealthy("Database readiness check failed");
         }
     }
 }

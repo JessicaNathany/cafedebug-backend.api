@@ -1,0 +1,15 @@
+$kind: http-request
+method: DELETE
+url: '{{baseUrl}}/api/v1/admin/episodes/{{migrationTestEpisodeId}}?version={{migrationTestEpisodeVersion}}'
+queryParams:
+  version: '{{migrationTestEpisodeVersion}}'
+order: 6000
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.variables.get("migrationTestEpisodeId") || !pm.variables.get("migrationTestEpisodeVersion")) {
+          pm.execution.skipRequest();
+      }
+  - type: afterResponse
+    code: |-
+      pm.test("Test episode and its guest credits were deleted", () => pm.response.to.have.status(204));

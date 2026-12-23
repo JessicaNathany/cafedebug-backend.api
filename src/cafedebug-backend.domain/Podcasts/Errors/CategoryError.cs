@@ -7,7 +7,7 @@ public static class CategoryError
 {
     public static Error AlreadyExists(string message)
     {
-        return new Error(ErrorType.ExistingRegister, $"Already exists an category with the title {message}");
+        return new Error(ErrorType.ExistingRegister, $"A category with the name '{message}' or its generated key already exists.");
     }
 
     public static Error NotFound(int categoryId)

@@ -1,4 +1,8 @@
 using cafedebug_backend.domain.Errors;
+using cafedebug_backend.domain.Podcasts;
+using cafedebug.backend.application.Common.DTOs.Response;
+using cafedebug_backend.domain.Podcasts.Errors;
+using cafedebug.backend.application.Podcasts.DTOs.Responses;
 using cafedebug_backend.domain.Shared;
 using cafedebug_backend.domain.Shared.Errors;
 using cafedebug.backend.application.Common.Validations;
@@ -6,6 +10,32 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace cafedebug_backend.api.Filters;
+
+public sealed class VersionConflictDetails : ProblemDetails
+{
+    public required string Code { get; init; }
+    public long CurrentVersion { get; init; }
+}
+
+public sealed class GuestDuplicateDetails : ProblemDetails
+{
+    public required string Code { get; init; }
+    public required IReadOnlyList<GuestProfileResponse> Candidates { get; init; }
+}
+
+public sealed class GuestUpdateConflictDetails : ProblemDetails
+{
+    public required string Code { get; init; }
+    public long? CurrentVersion { get; init; }
+    public IReadOnlyList<GuestProfileResponse>? Candidates { get; init; }
+}
+
+public sealed class GuestDeleteConflictDetails : ProblemDetails
+{
+    public required string Code { get; init; }
+    public long? CurrentVersion { get; init; }
+    public int? AppearanceCount { get; init; }
+}
 
 public class AfterHandlerActionFilterAttribute : ActionFilterAttribute
 {
@@ -69,6 +99,53 @@ public class AfterHandlerActionFilterAttribute : ActionFilterAttribute
 
     private void HandleFailure(ActionExecutedContext context, Result result)
     {
+        if (result.Error is GuestAssignmentError invalid)
+        {
+            context.Result = new BadRequestObjectResult(new ValidationErrorResponse
+            {
+                Code = invalid.Code, Message = invalid.Message, Errors = invalid.Fields
+            });
+            return;
+        }
+
+        if (result.Error is GuestHasAppearancesError inUse)
+        {
+            context.Result = new ConflictObjectResult(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Guest has appearances",
+                Detail = inUse.Message,
+                Extensions = { ["code"] = inUse.Code, ["appearanceCount"] = inUse.AppearanceCount }
+            });
+            return;
+        }
+
+        if (result.Error is GuestDuplicateError duplicate)
+        {
+            context.Result = new ConflictObjectResult(new GuestDuplicateDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Possible duplicate guest",
+                Detail = duplicate.Message,
+                Code = duplicate.Code,
+                Candidates = duplicate.Candidates.Select(g => g.ToProfileResponse()).ToArray()
+            });
+            return;
+        }
+
+        if (result.Error is VersionConflictError conflict)
+        {
+            context.Result = new ConflictObjectResult(new VersionConflictDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Version conflict",
+                Detail = conflict.Message,
+                Code = conflict.Code,
+                CurrentVersion = conflict.CurrentVersion
+            });
+            return;
+        }
+
         if (Enum.TryParse(result.Error.Code, out ErrorType errorType))
         {
             if (_failureHandlers.TryGetValue(errorType, out var handler))

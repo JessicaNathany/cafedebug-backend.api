@@ -10,6 +10,11 @@ public class EpisodeModelBuilder : IEntityTypeConfiguration<Episode>
     public void Configure(EntityTypeBuilder<Episode> builder)
     {
         builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).HasColumnType("int unsigned");
+
+        builder.Property(e => e.Version)
+            .HasColumnType("bigint")
+            .IsConcurrencyToken();
 
         builder.Property(e => e.Title)
             .IsRequired()
@@ -71,11 +76,31 @@ public class EpisodeModelBuilder : IEntityTypeConfiguration<Episode>
             .HasColumnType("bigint")
             .HasColumnName("Like");
 
+        builder.Property(e => e.Slug)
+            .IsRequired()
+            .HasColumnType("varchar(150)");
+
+        builder.HasIndex(e => e.Slug)
+            .IsUnique()
+            .HasDatabaseName("IX_Episode_Slug");
+
+        builder.Property(e => e.AudioUrl)
+            .IsRequired(false)
+            .HasColumnType("varchar(2000)");
+
+        builder.Property(e => e.DurationSeconds)
+            .IsRequired(false)
+            .HasColumnType("int");
+
+        builder.HasIndex(e => new { e.Status, e.PublishedAt, e.Number })
+            .HasDatabaseName("IX_Episode_Status_PublishedAt_Number");
+
         builder.HasOne( e => e.Category)
             .WithMany()
             .HasForeignKey(e => e.CategoryId)
             .OnDelete(DeleteBehavior.ClientSetNull);
 
-        builder.ToTable("Episode");
+        builder.ToTable("Episode", table =>
+            table.HasCheckConstraint("CK_Episode_DurationSeconds_Positive", "DurationSeconds > 0"));
     }
 }

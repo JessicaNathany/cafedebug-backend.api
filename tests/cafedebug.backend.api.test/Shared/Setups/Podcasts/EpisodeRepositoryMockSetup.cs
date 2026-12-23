@@ -55,14 +55,19 @@ public class EpisodeRepositoryMockSetup(Mock<IEpisodeRepository> episodeReposito
     public void EpisodeUpdate()
     {
         episodeRepository
-            .Setup(x => x.UpdateAsync(It.IsAny<Episode>()))
-            .Returns(Task.CompletedTask);
+            .Setup(x => x.SaveEditAsync(It.IsAny<Episode>()))
+            .ReturnsAsync(Result.Success());
+    }
+
+    public void EpisodeDelete()
+    {
+        episodeRepository.Setup(x => x.RemoveEpisodeAsync(It.IsAny<Episode>())).ReturnsAsync(Result.Success());
     }
     
     public void EpisodeGetPageList(IPagedResult<Episode> pagedResult, PageRequest pageRequest)
     {
         episodeRepository
-            .Setup(x => x.GetPageList(pageRequest.Search, pageRequest.Page, pageRequest.PageSize, pageRequest.SortBy, pageRequest.Descending, CancellationToken.None))
+            .Setup(x => x.GetPageList(pageRequest.Search, pageRequest.Page, pageRequest.PageSize, pageRequest.SortBy, pageRequest.Descending, null, CancellationToken.None))
             .ReturnsAsync(pagedResult);   
     }
 }

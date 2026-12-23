@@ -13,7 +13,7 @@ public class Error : IEquatable<Error>
         Message = message;
     }
     
-    private Error(string property, string message)
+    protected Error(string property, string message)
     {
         Code = property;
         Message = message;

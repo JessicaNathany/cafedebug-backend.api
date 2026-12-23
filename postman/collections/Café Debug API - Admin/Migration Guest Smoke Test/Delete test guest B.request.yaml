@@ -1,0 +1,15 @@
+$kind: http-request
+method: DELETE
+url: '{{baseUrl}}/api/v1/admin/guests/{{migrationTestGuestBId}}?version={{migrationTestGuestBVersion}}'
+queryParams:
+  version: '{{migrationTestGuestBVersion}}'
+order: 8000
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.variables.get("migrationTestGuestBId") || !pm.variables.get("migrationTestGuestBVersion")) {
+          pm.execution.skipRequest();
+      }
+  - type: afterResponse
+    code: |-
+      pm.test("Test guest B was deleted", () => pm.response.to.have.status(204));

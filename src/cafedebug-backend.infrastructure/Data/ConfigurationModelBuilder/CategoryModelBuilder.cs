@@ -14,6 +14,14 @@ public class CategoryModelBuilder : IEntityTypeConfiguration<Category>
             .IsRequired()
             .HasColumnType("varchar(50)");
 
+        builder.Property(c => c.Key)
+            .IsRequired()
+            .HasColumnType("varchar(50)");
+
+        builder.HasIndex(c => c.Key)
+            .IsUnique()
+            .HasDatabaseName("IX_Category_Key");
+
         builder.Property(c => c.CreatedAt)
             .IsRequired()
             .HasColumnType("datetime");

@@ -94,17 +94,19 @@ Rotate credentials by creating a second access key for the dedicated identity, u
 
 ## CI and pull requests
 
-`CI` runs on PRs targeting `main` and on pushes to `main`. Its single `Build & Test` job:
+`CI` runs on PRs targeting `main` and on pushes to `main`. The required `Build & Test` job runs the following checks.
 
 1. Uses the SDK from `global.json` and caches NuGet packages.
 2. Restores the solution with direct and transitive dependency auditing. High/critical vulnerabilities (`NU1903`/`NU1904`) and audit retrieval failures (`NU1900`) fail CI. Lower severity vulnerabilities remain warnings.
-3. Builds Release once, then runs the existing test project without rebuilding/restoring.
-4. Collects coverage through `coverlet.collector` with `--collect:"XPlat Code Coverage"`.
-5. Publishes a test/coverage summary and separate `test-results` (TRX) and `coverage-results` (Cobertura) artifacts, including after test failures.
+3. Builds Release once and collects per-project compiler and .NET analyzer diagnostics as SARIF. It then runs the fast project and the Testcontainers MySQL integration project from that build.
+4. Collects coverage for each test project and merges production line and branch hits across both suites. The metrics exclude test assemblies and generated source files.
+5. Publishes test results, coverage, and active analyzer diagnostics in the job summary. Open `test-results` for the per-suite TRX files, `coverage-results` for the raw and merged data and HTML coverage report, and `code-quality-results` for the full SARIF files. Available reports are uploaded after failures.
 
-There is no minimum coverage percentage. Missing or unreadable reports fail reporting explicitly. Reports cannot conceal a failing test run. Superseded PR runs are cancelled; main runs use distinct concurrency groups and are not cancelled by later commits. Jobs have a 20-minute timeout and read-only repository permissions.
+Failed tests, integration skips, and missing or unreadable reports fail the check. Coverage and analyzer warnings are informational. Superseded PR runs are cancelled. Main runs use distinct concurrency groups and finish independently. `Build & Test` has a 20-minute timeout and read-only repository permissions.
 
-No GitHub Actions job builds/publishes a Docker image, creates a draft release, or connects to EC2. Railway performs the production image build. GitHub releases are created manually for intentional version milestones.
+Railway performs its production image build. GitHub releases are created manually for intentional version milestones.
+
+If this refactor breaks the required check, revert the test-project and reporting changes together and rerun `Build & Test`. Preserve the existing status-check name, workflow triggers, and unrelated workflow steps. Review the job summary and available artifacts before rolling forward.
 
 ## Protect main
 
@@ -136,7 +138,7 @@ Inspect existing rulesets first and update an equivalent rule instead of creatin
 1. Verify the service source and target branch in the table above. The Railway GitHub integration must have access to Jessica's repository and a project member must have contributor access.
 2. Enable automatic deployments and **Wait for CI** in the service settings. The `push: main` workflow is required for this gate.
 3. Set `PORT=8080`, health check `/health/ready`, and timeout 300 seconds. Preserve all unrelated settings. Setting changes should not launch an unvalidated deployment; apply them without redeploying while preparing the PR.
-4. Verify the PR's `Build & Test` run, both artifacts, and summary. Activate branch protection before merge.
+4. Verify the PR's `Build & Test` run, its three report artifacts, and the summary. Activate branch protection before merge.
 5. After an approved squash merge, verify the main push CI succeeds before Railway starts the deployment. Failed CI must prevent automatic deployment.
 6. Verify the Railway deployment commit matches the merged main commit and readiness passes before traffic switches.
 7. Check the public readiness endpoint without printing its response body:
@@ -150,11 +152,24 @@ Inspect existing rulesets first and update an equivalent rule instead of creatin
 
 Record the PR check/run URL, main CI URL, commit SHA, Railway deployment ID/status, readiness HTTP result, and pass/fail result of the authenticated S3 smoke test. A green PR alone is not evidence that the production rollout completed.
 
-`/health/ready` checks database connectivity and an episode query. `/health/live` checks process liveness only. Railway health checks gate activation; they are not continuous uptime monitoring. Do not change the gate to liveness to hide a readiness failure. Inspect logs, configuration, and database availability instead.
+`/health/ready` checks database connectivity, mapped catalog columns, guest cutover markers and the episode FULLTEXT index. It accepts both nullable and required playback columns. `/health/live` checks process liveness only. Railway health checks gate activation. Use logs and the migration verification evidence to investigate a readiness failure.
+
+## Public episode catalog schema rollout
+
+For this release, use `database/mysql/cafedebugdb/migrations/production/README.md` from the approved [devstack revision](https://github.com/JessicaNathany/local-devstack/pull/42) for **every** production catalog, including complete media. Keep playback nullable through guest verification. The standalone strict 001 script and local setup are incompatible with this cutover sequence.
+
+1. Before merging, rehearse the exact migration, backend, web and admin revisions on a restored copy. Verify recovery, the time and disk budget for write-blocking FULLTEXT rebuilds, branch protection and required checks. Hold automatic deployments from `main` for both application repositories or delay their merges until the schema is verified. Keep traffic in maintenance mode through validation.
+2. In the approved window, pause all writers including counters, verify a frozen backup by restoring it, and follow the guarded phases in order. Run `expand`, `backfill`, `defer`, `versions`, `guest-tables` and `import`. Compare repeated imports and export the protected guest map. Drain all legacy readers before `cutover`. Run `verify` immediately, before any edits. Stop on any failed gate.
+3. Only after verification, release the approved backend, then the matching web and admin builds. Confirm deployed revisions, purge caches across instances and downstream, and check readiness. Keep the runbook's data and constraint checks as release evidence.
+4. Smoke-test public and authenticated reads, guest order, canonical redirects, category filters and accent-insensitive search. On the restore, test missing URL, missing duration and both missing, unrelated edits preserving known values, and creation requiring a direct audio URL and positive duration. Verify playback works with a URL alone and unavailable audio leaves pages readable. Repeat applicable checks behind maintenance mode using approved test data. Reopen traffic and writes and restore normal deployment triggers only after checks pass.
+
+Use the guarded `require` phase in a later approved window with a fresh verified backup, paused writers and a complete matching media manifest. Historical gaps can remain until then.
 
 ## Rollback
 
-Use the Railway service deployment history to roll back to a previously successful deployment. Record its commit SHA and deployment ID, verify readiness, and confirm the public endpoint. If the previous deployment is outside Railway's rollback retention, revert the faulty commit through a reviewed PR and let CI and autodeploy run normally.
+**Guest cutover exception.** After removal of the legacy guest columns the previous backend cannot serve this schema. Keep traffic drained and writers paused on failure. Preserve the latest snapshot and protected ID map, restore the verified backup to a separate copy and follow the migration runbook's recovery procedure. Reconcile later edits, ordered credits, versions, media and counters before routing to compatible builds. Never flatten panels into a single guest. See the [cutover decision](docs/adr/0002-guest-catalog-cutover.md).
+
+For schema-compatible releases, use the Railway service deployment history to roll back to a previously successful deployment. Record its commit SHA and deployment ID, verify readiness, and confirm the public endpoint. If the previous deployment is outside Railway's rollback retention, revert the faulty commit through a reviewed PR and let CI and autodeploy run normally.
 
 Application rollback does not roll back database data, schema, or objects uploaded to S3. Delete any disposable smoke-test object before recording the rollout as complete. The repository currently defines no EF migration implementation or startup migration execution. Do not add a `dotnet ef database update` pre-deploy command: the runtime image does not include an EF migration toolchain. Schema changes need a separately reviewed migration plan.
 

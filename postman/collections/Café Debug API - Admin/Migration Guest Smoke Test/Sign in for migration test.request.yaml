@@ -1,0 +1,35 @@
+$kind: http-request
+method: POST
+url: '{{baseUrl}}/api/v1/admin/auth/token'
+order: 1000
+auth:
+  type: noauth
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{}'
+scripts:
+  - type: beforeRequest
+    code: |-
+      for (const key of ["AccessToken", "GuestAId", "GuestAVersion", "GuestBId", "GuestBVersion", "EpisodeId", "EpisodeVersion"]) {
+          pm.variables.set("migrationTest" + key, "");
+      }
+      const suffix = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+      pm.variables.set("migrationTestGuestAName", "Migration Test Guest A " + suffix);
+      pm.variables.set("migrationTestGuestBName", "Migration Test Guest B " + suffix);
+      pm.variables.set("migrationTestEpisodeTitle", "Migration Test Episode " + suffix);
+      pm.variables.set("migrationTestEpisodeSlug", "postman-migration-test-" + suffix);
+      pm.variables.set("migrationTestEpisodeNumber", 900000 + Date.now() % 1000000);
+      pm.request.body.update(JSON.stringify({
+          email: pm.environment.get("adminEmail") || "",
+          password: pm.environment.get("adminPassword") || ""
+      }));
+  - type: afterResponse
+    code: |-
+      pm.test("Local admin login returned a token", () => {
+          pm.response.to.have.status(201);
+          const { accessToken } = pm.response.json();
+          pm.expect(accessToken).to.be.a("string").and.not.empty;
+          pm.variables.set("migrationTestAccessToken", accessToken);
+      });

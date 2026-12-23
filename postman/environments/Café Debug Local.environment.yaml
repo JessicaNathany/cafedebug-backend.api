@@ -1,0 +1,12 @@
+name: Café Debug Local
+values:
+  - key: baseUrl
+    value: 'https://localhost:7211'
+  - key: bearerToken
+    value: ''
+  - key: cafeDebugRefreshToken
+    value: ''
+  - key: adminEmail
+    value: ''
+  - key: adminPassword
+    value: ''

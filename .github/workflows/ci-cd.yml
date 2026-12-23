@@ -42,85 +42,60 @@ jobs:
           -warnaserror:NU1900,NU1903,NU1904
 
       - name: Build solution
-        run: dotnet build cafedebug-backend.api.sln --no-restore --configuration Release
+        id: build
+        run: >-
+          dotnet build cafedebug-backend.api.sln --no-restore --configuration Release
+          -p:CodeQualityReportDirectory="$GITHUB_WORKSPACE/TestResults/code-quality"
 
-      - name: Run tests with coverage
+      - name: Run fast tests
+        id: fast
         run: >-
           dotnet test tests/cafedebug.backend.api.test/cafedebug.backend.api.test.csproj
-          --no-build --no-restore --configuration Release --verbosity normal
-          --results-directory TestResults
-          --logger "trx;LogFileName=test-results.trx"
-          --collect:"XPlat Code Coverage"
+          --no-build --no-restore --configuration Release
+          --results-directory TestResults/fast --logger "trx;LogFileName=test-results.trx"
+          --settings tests/coverage.runsettings
 
-      - name: Publish test and coverage summary
+      - name: Run MySQL integration tests
+        id: integration
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          dotnet test tests/cafedebug.backend.api.integration.test/cafedebug.backend.api.integration.test.csproj
+          --no-build --no-restore --configuration Release
+          --results-directory TestResults/integration --logger "trx;LogFileName=test-results.trx"
+          --settings tests/coverage.runsettings
+
+      - name: Publish test, coverage, and code quality summary
         if: ${{ !cancelled() }}
-        run: |
-          python3 <<'PYTHON'
-          import os
-          import xml.etree.ElementTree as ET
-          from collections import Counter
-          from pathlib import Path
-
-          results = Path("TestResults")
-          errors = []
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write("## Test Results\n\n")
-              reports = sorted(results.glob("**/*.trx"))
-              if not reports:
-                  errors.append("No TRX test results were produced. Check the restore, build, and test logs.")
-              else:
-                  try:
-                      outcomes = Counter(
-                          result.get("outcome", "Unknown")
-                          for report in reports
-                          for result in ET.parse(report).getroot().findall(".//{*}UnitTestResult")
-                      )
-                      passed = outcomes["Passed"]
-                      skipped = outcomes["NotExecuted"]
-                      failed = sum(outcomes.values()) - passed - skipped
-                      summary.write("| Passed | Failed | Skipped |\n| ---: | ---: | ---: |\n")
-                      summary.write(f"| {passed} | {failed} | {skipped} |\n")
-                      if not outcomes:
-                          errors.append("TRX reports contained no test results.")
-                      if failed:
-                          errors.append(f"{failed} test result(s) failed.")
-                  except (ET.ParseError, OSError):
-                      errors.append("Unable to read TRX test results.")
-
-              summary.write("\n## Coverage\n\n")
-              coverage_reports = sorted(results.glob("*/coverage.cobertura.xml"))
-              if not coverage_reports:
-                  errors.append("No Cobertura coverage results were produced.")
-              else:
-                  try:
-                      roots = [ET.parse(report).getroot() for report in coverage_reports]
-                      summary.write("| Metric | Covered | Total | Coverage |\n| --- | ---: | ---: | ---: |\n")
-                      for metric in ("lines", "branches"):
-                          covered = sum(int(root.attrib[f"{metric}-covered"]) for root in roots)
-                          total = sum(int(root.attrib[f"{metric}-valid"]) for root in roots)
-                          percentage = f"{covered / total:.2%}" if total else "N/A"
-                          summary.write(f"| {metric.title()} | {covered} | {total} | {percentage} |\n")
-                  except (ET.ParseError, OSError, KeyError, ValueError):
-                      errors.append("Unable to read Cobertura coverage results.")
-
-              for error in errors:
-                  summary.write(f"\n**Report error:** {error}\n")
-          if errors:
-              raise SystemExit("; ".join(errors))
-          PYTHON
+        env:
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          FAST_OUTCOME: ${{ steps.fast.outcome }}
+          INTEGRATION_OUTCOME: ${{ steps.integration.outcome }}
+        run: python3 .github/scripts/report-ci.py
 
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: test-results
-          path: TestResults/**/*.trx
-          if-no-files-found: error
+          path: TestResults/*/test-results.trx
+          if-no-files-found: ignore
 
       - name: Upload coverage results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: coverage-results
-          path: TestResults/*/coverage.cobertura.xml
-          if-no-files-found: error
+          path: |
+            TestResults/*/*/coverage.cobertura.xml
+            TestResults/*/*/coverage.opencover.xml
+            TestResults/*/normalized/Cobertura.xml
+            TestResults/merged/
+          if-no-files-found: ignore
+
+      - name: Upload code quality results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-quality-results
+          path: TestResults/code-quality/*/*/diagnostics.sarif
+          if-no-files-found: ignore

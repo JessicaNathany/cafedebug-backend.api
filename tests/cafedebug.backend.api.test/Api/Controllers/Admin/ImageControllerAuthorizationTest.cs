@@ -15,14 +15,18 @@ public class ImageControllerAuthorizationTest
     [InlineData(nameof(ImageController.Delete))]
     public void ImageAdministrationAction_RequiresAuthenticatedUser(string actionName)
     {
-        var action = typeof(ImageController).GetMethod(actionName, BindingFlags.Instance | BindingFlags.Public);
+        var action = typeof(ImageController).GetMethod(actionName, BindingFlags.Instance | BindingFlags.Public)
+            .ShouldNotBeNull();
 
-        action.ShouldNotBeNull();
-        action.GetCustomAttributes<AuthorizeAttribute>().ShouldHaveSingleItem();
+        var authorization = action.GetCustomAttributes<AuthorizeAttribute>();
+
+        authorization.ShouldHaveSingleItem();
     }
 
-    [Fact]
-    public async Task DefaultAuthorizationPolicy_RejectsAnonymousUsersAndAllowsAuthenticatedUsers()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DefaultAuthorizationPolicy_RequiresAuthenticatedIdentity(bool authenticated)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -30,13 +34,11 @@ public class ImageControllerAuthorizationTest
         await using var serviceProvider = services.BuildServiceProvider();
         var authorizationService = serviceProvider.GetRequiredService<IAuthorizationService>();
         var policy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
-        var anonymousUser = new ClaimsPrincipal(new ClaimsIdentity());
-        var authenticatedUser = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "1")], "test"));
+        var identity = authenticated ? new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "1")], "test") : new ClaimsIdentity();
+        var user = new ClaimsPrincipal(identity);
 
-        var anonymousResult = await authorizationService.AuthorizeAsync(anonymousUser, null, policy);
-        var authenticatedResult = await authorizationService.AuthorizeAsync(authenticatedUser, null, policy);
+        var result = await authorizationService.AuthorizeAsync(user, null, policy);
 
-        anonymousResult.Succeeded.ShouldBeFalse();
-        authenticatedResult.Succeeded.ShouldBeTrue();
+        result.Succeeded.ShouldBe(authenticated);
     }
 }

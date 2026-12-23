@@ -1,0 +1,46 @@
+$kind: http-request
+method: POST
+url: '{{baseUrl}}/api/v1/admin/episodes'
+order: 4000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "{{migrationTestEpisodeTitle}}",
+      "slug": "{{migrationTestEpisodeSlug}}",
+      "description": "Disposable episode for testing the migrated guest association.",
+      "shortDescription": "Postman test of the guest association.",
+      "url": "https://example.com/postman-migration-test",
+      "imageUrl": "https://example.com/postman-migration-test.jpg",
+      "audioUrl": "https://example.com/postman-migration-test.mp3",
+      "durationSeconds": 60,
+      "publishedAt": "2024-01-01T12:00:00Z",
+      "status": "published",
+      "number": {{migrationTestEpisodeNumber}},
+      "categoryId": 1,
+      "guestIds": [{{migrationTestGuestBId}}, {{migrationTestGuestAId}}]
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.variables.get("migrationTestGuestAId") || !pm.variables.get("migrationTestGuestBId")) {
+          pm.execution.skipRequest();
+      }
+  - type: afterResponse
+    code: |-
+      pm.test("Test episode was created with guest B before guest A", () => {
+          pm.response.to.have.status(201);
+          const episode = pm.response.json();
+          pm.expect(episode.id).to.be.a("number").and.greaterThan(0);
+          pm.expect(episode.version).to.be.a("number").and.greaterThan(0);
+          pm.variables.set("migrationTestEpisodeId", episode.id);
+          pm.variables.set("migrationTestEpisodeVersion", episode.version);
+          console.info("Created test episode ID " + episode.id + " at version " + episode.version);
+          pm.expect(episode.slug).to.equal(pm.variables.get("migrationTestEpisodeSlug"));
+          pm.expect(episode.guests.map(guest => guest.id)).to.eql([
+              Number(pm.variables.get("migrationTestGuestBId")),
+              Number(pm.variables.get("migrationTestGuestAId"))
+          ]);
+      });

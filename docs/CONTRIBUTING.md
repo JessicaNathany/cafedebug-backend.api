@@ -57,6 +57,24 @@ Your PR will be reviewed to ensure standards and business requirements are met.
 - Handle errors consistently and securely.
 - Test locally before submitting a PR.
 
+## Running the tests
+
+Run from the repository root with the SDK declared in `global.json`.
+
+```sh
+dotnet test tests/cafedebug.backend.api.test/cafedebug.backend.api.test.csproj -c Release
+dotnet test tests/cafedebug.backend.api.integration.test/cafedebug.backend.api.integration.test.csproj -c Release
+dotnet test cafedebug-backend.api.sln -c Release
+```
+
+The first command runs the Docker-free suite. Put direct action tests in `Api/Controllers` and HTTP routing, binding, serialization, and authorization contract tests in `Api/Http`. Keep scenario inputs and assertions visible. Use Arrange, Act, Assert and share repeated setup through focused fixtures or builders. A theory works well for input variations with the same expected behavior.
+
+The second command runs MySQL persistence tests and HTTP end-to-end tests. The last command runs both projects. Start Docker for either command that includes integration tests. Testcontainers opens a disposable MySQL container and each test creates its own temporary database. The repository ships its schema fixture and the tests insert synthetic rows locally. The legacy `scripts/test-episode-guests-mysql.sh` command uses the same Docker setup and checked-in fixture. The `CAFEDEBUG_SCHEMA` override has been retired.
+
+Use `Persistence` for behavior that depends on the MySQL provider and `EndToEnd` for requests through the API entry point. For a schema change, follow the [schema fixture refresh procedure](../tests/cafedebug.backend.api.integration.test/Fixtures/Schema/README.md) and run the integration suite including the schema variants.
+
+Find test counts, coverage, and static analysis in the [GitHub Actions run summary and artifacts](../DEPLOYMENT.md#ci-and-pull-requests).
+
 ---
 
 ## Submitting your PR 📬

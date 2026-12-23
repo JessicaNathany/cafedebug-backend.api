@@ -147,9 +147,8 @@ dotnet run --project src/cafedebug-backend.api
 A API estará disponível em: `http://localhost:5000` ou `https://localhost:5001`
 
 ## Tests 🧪
-```bash
-dotnet test
-```
+
+Execute `dotnet test` com o Docker iniciado para que o Testcontainers crie o banco de integração. Consulte o [guia de contribuição](docs/CONTRIBUTING.md#running-the-tests) para executar apenas os testes que dispensam Docker e entender a organização da suíte.
 
 ## Endpoints :clipboard: <br/>
 Admin - Episódios

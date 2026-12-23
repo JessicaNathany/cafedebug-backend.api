@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{baseUrl}}/api/v1/public/episodes/{{migrationTestEpisodeSlug}}'
+order: 9000
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.variables.get("migrationTestEpisodeId")) pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test("Deleted test episode returns 404 in the public API", () => pm.response.to.have.status(404));

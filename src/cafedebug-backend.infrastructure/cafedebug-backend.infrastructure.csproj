@@ -13,8 +13,10 @@
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
     <PackageReference Include="Microsoft.IdentityModel.Tokens" />
+    <PackageReference Include="MySqlConnector" />
     <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" />
     <PackageReference Include="Scrutor" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
@@ -22,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\cafedebug-backend.domain\cafedebug-backend.domain.csproj" />
+    <ProjectReference Include="..\cafedebug.backend.application\cafedebug.backend.application.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -3,9 +3,12 @@ using cafedebug.backend.api.test.Shared.Mocks.Podcasts;
 using cafedebug.backend.api.test.Shared.Setups.Podcasts;
 using cafedebug.backend.api.test.Shared.Verifications.Podcasts;
 using cafedebug.backend.application.Podcasts.Services;
+using cafedebug.backend.application.Common.Interfaces;
 using cafedebug_backend.domain.Podcasts;
 using cafedebug_backend.domain.Podcasts.Repositories;
 using cafedebug_backend.domain.Shared.Errors;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Shouldly;
@@ -24,6 +27,7 @@ public class EpisodeServiceTest : BaseTest
     private readonly CategoryRepositoryMockSetup _categoryRepositoryMockSetup;
     private readonly EpisodeRepositoryVerifications _episodeRepositoryVerifications;
     private readonly CategoryRepositoryVerifications _categoryRepositoryVerifications;
+    private readonly Mock<ICacheService> _cacheServiceMock;
     private readonly FakeTimeProvider _timeProvider;
 
     public EpisodeServiceTest()
@@ -33,9 +37,11 @@ public class EpisodeServiceTest : BaseTest
         
         var episodeRepository = new Mock<IEpisodeRepository>();
         var categoryRepository = new Mock<ICategoryRepository>();
+        _cacheServiceMock = new Mock<ICacheService>();
         _timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         
-        _episodeService = new EpisodeService(episodeRepository.Object, categoryRepository.Object, _timeProvider);
+        _episodeService = new EpisodeService(episodeRepository.Object, categoryRepository.Object, _cacheServiceMock.Object,
+            _timeProvider, Mock.Of<IServiceScopeFactory>(), NullLogger<EpisodeService>.Instance);
         _categoryRepositoryVerifications = new CategoryRepositoryVerifications(categoryRepository);
         _episodeRepositoryVerifications = new EpisodeRepositoryVerifications(episodeRepository);
         _episodeRepositoryMockSetup = new EpisodeRepositoryMockSetup(episodeRepository);
@@ -74,7 +80,11 @@ public class EpisodeServiceTest : BaseTest
     {
         // Arrange
         var category = _categoryTestDataMock.CreateCategory(1001);
-        var request = _episodeTestDataMock.CreateEpisodeRequest(category.Id);
+        var request = _episodeTestDataMock.CreateEpisodeRequest(category.Id) with
+        {
+            Title = "Café Debug", Number = 42,
+            PublishedAt = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Local)
+        };
 
         _episodeRepositoryMockSetup.EpisodeDoesNotExist();
         _categoryRepositoryMockSetup.CategoryExists(category);
@@ -90,6 +100,12 @@ public class EpisodeServiceTest : BaseTest
         result.IsSuccess.ShouldBeTrue();
 
         var response = result.Value;
+        response.Version.ShouldBe(1L);
+        response.Slug.ShouldBe("cafe-debug-42");
+        response.DurationSeconds.ShouldBe(120);
+        response.AudioUrl.ShouldBe("https://example.com/audio.mp3");
+        response.PublishedAt.ShouldBe(request.PublishedAt.ToUniversalTime());
+        response.PublishedAt.Kind.ShouldBe(DateTimeKind.Utc);
         response.Title.ShouldBe(request.Title);
         response.Category.Id.ShouldBe(category.Id);
 
@@ -167,7 +183,7 @@ public class EpisodeServiceTest : BaseTest
         const int episodeId = 223;
         var episode = _episodeTestDataMock.CreateEpisode(episodeId);
         var category = _categoryTestDataMock.CreateCategory(1001);
-        var request = _episodeTestDataMock.CreateEpisodeRequest(category.Id);
+        var request = _episodeTestDataMock.CreateUpdateRequest(category.Id);
 
         _episodeRepositoryMockSetup.GetEpisodeById(episode);
         _categoryRepositoryMockSetup.CategoryExists(category);
@@ -182,6 +198,7 @@ public class EpisodeServiceTest : BaseTest
         result.IsSuccess.ShouldBeTrue();
 
         var response = result.Value;
+        response.Version.ShouldBe(2L);
         response.Title.ShouldBe(request.Title);
         response.Category.Id.ShouldBe(category.Id);
 
@@ -190,12 +207,62 @@ public class EpisodeServiceTest : BaseTest
         _episodeRepositoryVerifications.VerifyEpisodeUpdated(Times.Once());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateAsync_WhenEvictionFails_RetriesOnlyEvictionAndReturnsCommittedEdit(bool recovers)
+    {
+        // Arrange
+        var episode = _episodeTestDataMock.CreateEpisode(223);
+        var request = _episodeTestDataMock.CreateUpdateRequest(episode.CategoryId);
+        _episodeRepositoryMockSetup.GetEpisodeById(episode);
+        _categoryRepositoryMockSetup.CategoryExists(episode.Category);
+        _episodeRepositoryMockSetup.EpisodeUpdate();
+        var attempts = 0;
+        _cacheServiceMock.Setup(cache => cache.RemoveByTagAsync("episodes", It.IsAny<CancellationToken>()))
+            .Returns(() => ++attempts == 1 || !recovers
+                ? Task.FromException(new InvalidOperationException("Cache unavailable"))
+                : Task.CompletedTask);
+
+        // Act
+        var saved = await _episodeService.UpdateAsync(episode.Id, request);
+
+        // Assert
+        saved.Value.Version.ShouldBe(2L);
+        saved.Value.Title.ShouldBe(request.Title);
+        attempts.ShouldBe(2);
+        _episodeRepositoryVerifications.VerifyEpisodeUpdated(Times.Once());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenFormIsStale_PreservesWinningEditAndCache()
+    {
+        // Arrange
+        var episode = _episodeTestDataMock.CreateEpisode(223);
+        var request = _episodeTestDataMock.CreateUpdateRequest(episode.CategoryId);
+        _episodeRepositoryMockSetup.GetEpisodeById(episode);
+        _categoryRepositoryMockSetup.CategoryExists(episode.Category);
+        _episodeRepositoryMockSetup.EpisodeUpdate();
+        await _episodeService.UpdateAsync(episode.Id, request);
+        _cacheServiceMock.Invocations.Clear();
+
+        // Act
+        var result = await _episodeService.UpdateAsync(episode.Id,
+            request with { Title = "Older form" });
+
+        // Assert
+        result.Error.Code.ShouldBe("Episode.VersionConflict");
+        episode.Title.ShouldBe(request.Title);
+        _episodeRepositoryVerifications.VerifyEpisodeUpdated(Times.Once());
+        _cacheServiceMock.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task UpdateAsync_WhenEpisodeNotFound_ReturnsResourceNotFoundError()
     {
         // Arrange
         const int episodeId = 9999;
-        var request = _episodeTestDataMock.CreateEpisodeRequest();
+        var request = _episodeTestDataMock.CreateUpdateRequest();
         
         _episodeRepositoryMockSetup.GetEpisodeByIdNotFound(episodeId);
         
@@ -214,7 +281,7 @@ public class EpisodeServiceTest : BaseTest
         const int episodeId = 223;
         const int categoryId = 9999;
         var episode = _episodeTestDataMock.CreateEpisode(episodeId);
-        var request = _episodeTestDataMock.CreateEpisodeRequest(categoryId);
+        var request = _episodeTestDataMock.CreateUpdateRequest(categoryId);
 
         _episodeRepositoryMockSetup.GetEpisodeById(episode);
         _categoryRepositoryMockSetup.CategoryDoesNotExist(categoryId);
@@ -239,9 +306,10 @@ public class EpisodeServiceTest : BaseTest
         var episode = _episodeTestDataMock.CreateEpisode(episodeId);
         
         _episodeRepositoryMockSetup.GetEpisodeById(episode);
+        _episodeRepositoryMockSetup.EpisodeDelete();
         
         // Act
-        var result = await _episodeService.DeleteAsync(episodeId);
+        var result = await _episodeService.DeleteAsync(episodeId, episode.Version);
         
         // Assert
         result.ShouldNotBeNull();
@@ -260,7 +328,7 @@ public class EpisodeServiceTest : BaseTest
         _episodeRepositoryMockSetup.GetEpisodeByIdNotFound(episodeId);
         
         // Act
-        var result = await _episodeService.DeleteAsync(episodeId);
+        var result = await _episodeService.DeleteAsync(episodeId, 1);
         
         // Assert
         result.IsSuccess.ShouldBeFalse();
@@ -351,7 +419,7 @@ public class EpisodeServiceTest : BaseTest
             "https://cafedebug.example/episode",
             "https://cafedebug.example/image.png",
             new List<string> { "podcast" },
-            DateTime.Now.AddHours(3),
+            DateTime.UtcNow.AddHours(3),
             EpisodeStatus.Published,
             1,
             category.Id);

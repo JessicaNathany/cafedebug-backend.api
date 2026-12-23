@@ -1,0 +1,12 @@
+$kind: http-request
+name: Confirm guest A was removed
+method: GET
+url: '{{baseUrl}}/api/v1/admin/guests/{{migrationTestGuestAId}}'
+order: 10000
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.variables.get("migrationTestGuestAId")) pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test("Deleted test guest A returns 404 in the admin API", () => pm.response.to.have.status(404));
