@@ -29,7 +29,11 @@ public class EpisodesHttpTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(new PublicEpisodeListResponse
             {
-                Items = [new() { Guests = [new(9, "Bruno", null), new(7, "Ana", null)] }]
+                Items = [new()
+                {
+                    Url = "https://omny.fm/shows/cafe-de-bug/1-entrevista-macoratti",
+                    Guests = [new(9, "Bruno", null), new(7, "Ana", null)]
+                }]
             }));
         await using var app = await ApiContractTestApp.StartAsync(_service.Object);
         using var client = app.CreateClient();
@@ -37,6 +41,7 @@ public class EpisodesHttpTests
         var page = await client.GetFromJsonAsync<JsonElement>($"{Route}?guestId=7");
 
         var item = page.GetProperty("items")[0];
+        item.GetProperty("url").GetString().ShouldBe("https://omny.fm/shows/cafe-de-bug/1-entrevista-macoratti");
         item.TryGetProperty("guest", out _).ShouldBeFalse();
         var guests = item.GetProperty("guests");
         guests.EnumerateArray().Select(g => g.GetProperty("id").GetInt32()).ShouldBe(new[] { 9, 7 });

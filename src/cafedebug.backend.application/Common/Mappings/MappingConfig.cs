@@ -64,6 +64,7 @@ public static class MappingConfig
             PublishedAt = episode.PublishedAt.ToString("yyyy-MM-dd"),
             DurationSeconds = episode.DurationSeconds,
             AudioUrl = episode.AudioUrl,
+            Url = episode.Url,
             ImageUrl = episode.ImageUrl,
             Category = episode.Category.ToPublicCategory(),
             Guests = guests.Select(g => new PublicGuestSummary(g.Id, g.Name, g.ProfilePhotoUrl)).ToList()
