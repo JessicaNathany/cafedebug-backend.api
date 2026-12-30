@@ -82,6 +82,7 @@ public class MappingConfigTests
         item.PublishedAt.ShouldBe("2026-05-10");
         item.DurationSeconds.ShouldBe(3600);
         item.AudioUrl.ShouldBe("https://audio.cafedebug.com/ep42.mp3");
+        item.Url.ShouldBe(episode.Url);
         item.ImageUrl.ShouldBe("https://cafedebug.com/images/ep42.jpg");
         item.Category.Key.ShouldBe("architecture");
         item.Guests.Single().ShouldNotBeNull();
