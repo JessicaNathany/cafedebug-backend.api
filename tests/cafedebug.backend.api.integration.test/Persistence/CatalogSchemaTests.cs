@@ -1,16 +1,14 @@
 using cafedebug.backend.api.integration.test.Fixtures;
 using cafedebug.backend.application.Podcasts.DTOs.Requests;
 using cafedebug.backend.application.Podcasts.Interfaces.Episodes;
-using cafedebug.backend.application.Podcasts.Interfaces.Guests;
+using cafedebug_backend.api.Infrastructure.HealthChecks;
 using cafedebug_backend.domain.Podcasts;
 using cafedebug_backend.infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Shouldly;
-using Xunit;
-using cafedebug_backend.api.Infrastructure.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging.Abstractions;
+using Shouldly;
+using Xunit;
 
 namespace cafedebug.backend.api.integration.test.Persistence;
 
@@ -65,7 +63,7 @@ public class CatalogSchemaTests(MySqlFixture mysql)
         await db.SaveChangesAsync();
         var edit = PodcastTestData.EpisodeEdit() with
         {
-            Title = "Legacy audio", CategoryId = category.Id, AudioUrl = null, DurationSeconds = null
+            Title = "Legacy audio", CategoryId = category.Id
         };
         var episode = edit.ToEpisode(TimeProvider.System);
         episode.SetSlug(EpisodeSlug.Create("legacy-audio").Value);
@@ -80,14 +78,9 @@ public class CatalogSchemaTests(MySqlFixture mysql)
         var list = (await service.GetPublicEpisodesAsync(new PublicEpisodePageRequest { Category = category.Key })).Value;
         var saved = (await service.UpdateAsync(episode.Id, edit with { Title = "Corrected" })).Value;
 
-        admin.AudioUrl.ShouldBeNull();
-        admin.DurationSeconds.ShouldBeNull();
-        detail.AudioUrl.ShouldBeNull();
-        detail.DurationSeconds.ShouldBeNull();
-        list.Items.Single().AudioUrl.ShouldBeNull();
-        list.Items.Single().DurationSeconds.ShouldBeNull();
+        admin.Url.ShouldBeNull();
+        detail.Url.ShouldBeNull();
         saved.Title.ShouldBe("Corrected");
-        saved.AudioUrl.ShouldBeNull();
-        saved.DurationSeconds.ShouldBeNull();
+        saved.Url.ShouldBeNull();
     }
 }

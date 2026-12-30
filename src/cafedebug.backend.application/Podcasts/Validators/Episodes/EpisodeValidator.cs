@@ -47,14 +47,6 @@ public class EpisodeValidator : AbstractValidator<EpisodeRequest>
             .When(x => x.Slug is not null)
             .WithMessage("Slug must be lowercase kebab-case, non-numeric, and at most 150 characters");
 
-        RuleFor(x => x.AudioUrl)
-            .MaximumLength(2000)
-            .IsValidUrl().WithMessage("Audio URL must be a valid HTTP or HTTPS URL")
-            .When(x => x.AudioUrl is not null);
-
-        RuleFor(x => x.DurationSeconds)
-            .GreaterThan(0).WithMessage("Duration must be greater than zero");
-
         RuleFor(x => x.ExtraFields)
             .Must(fields => fields == null || !fields.Keys.Contains("guest", StringComparer.OrdinalIgnoreCase))
             .WithMessage("Assign saved guest IDs with guestIds. Use guestIds: [] to clear credits.")

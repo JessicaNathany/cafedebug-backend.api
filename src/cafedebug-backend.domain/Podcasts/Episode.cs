@@ -26,15 +26,13 @@ public class Episode : Entity
     }
 
     public string Slug { get; private set; } = string.Empty;
-    public int? DurationSeconds { get; private set; }
-    public string? AudioUrl { get; private set; }
-
     public int Number { get; private set; }
     public int CategoryId { get; private set; }
     public Category Category { get; private set; }
     public long Views { get; private set; }
     public long Likes { get; private set; }
     public long Version { get; private set; } = 1;
+    public bool IsEnglish { get; private set; } = false; // IsEnglish = 0 => Português (pt-BR)  IsEnglish = 1  => Inglês (eng)
 
     private readonly List<GuestAppearance> _appearances = [];
     public IReadOnlyList<GuestAppearance> Appearances => _appearances.AsReadOnly();
@@ -79,6 +77,7 @@ public class Episode : Entity
         EpisodeStatus status,
         int number,
         int categoryId,
+        bool isEnglish, 
         TimeProvider? timeProvider = null)
     {
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -94,6 +93,7 @@ public class Episode : Entity
         CategoryId = categoryId;
         Views = 0;
         Likes = 0;
+        IsEnglish = isEnglish;
         CreatedAt = _timeProvider.GetLocalNow().DateTime;
     }
 
@@ -108,6 +108,7 @@ public class Episode : Entity
         EpisodeStatus status,
         int number,
         int categoryId,
+        bool isEnglish,
         TimeProvider? timeProvider = null)
     {
        _timeProvider = timeProvider ?? TimeProvider.System;
@@ -123,17 +124,15 @@ public class Episode : Entity
        Status = status;
        Number = number;
        CategoryId = categoryId;
+       IsEnglish = isEnglish;
     }
 
-    public void UpdateMetadata(EpisodeSlug slug, string? audioUrl, int? durationSeconds)
+    public void UpdateMetadata(EpisodeSlug slug, string? url)
     {
         ArgumentNullException.ThrowIfNull(slug);
-        if (durationSeconds <= 0)
-            throw new ArgumentOutOfRangeException(nameof(durationSeconds), "Duration must be greater than zero.");
 
         Slug = slug.Value;
-        AudioUrl = audioUrl;
-        DurationSeconds = durationSeconds;
+        Url = url;
         UpdatedAt = _timeProvider.GetLocalNow().DateTime;
     }
 
@@ -150,15 +149,6 @@ public class Episode : Entity
         Category = category;
     }
 
-    public void SetDuration(int durationSeconds)
-    {
-        if (durationSeconds <= 0)
-            throw new ArgumentOutOfRangeException(nameof(durationSeconds), "Duration must be greater than zero.");
-
-        DurationSeconds = durationSeconds;
-        UpdatedAt = _timeProvider.GetLocalNow().DateTime;
-    }
-
     public void SetSlug(EpisodeSlug slug)
     {
         ArgumentNullException.ThrowIfNull(slug);
@@ -166,9 +156,9 @@ public class Episode : Entity
         UpdatedAt = _timeProvider.GetLocalNow().DateTime;
     }
 
-    public void SetAudioUrl(string audioUrl)
+    public void SetEpisodeUrl(string url)
     {
-        AudioUrl = audioUrl;
+        Url = url;
         UpdatedAt = _timeProvider.GetLocalNow().DateTime;
     }
 }

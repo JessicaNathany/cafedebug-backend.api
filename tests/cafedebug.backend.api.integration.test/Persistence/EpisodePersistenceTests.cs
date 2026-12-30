@@ -24,7 +24,7 @@ public sealed class EpisodePersistenceTests(MySqlFixture mysql)
     [InlineData(null, 120)]
     [InlineData("https://example.com/audio.mp3", null)]
     public async Task UpdateAsync_WhenPlaybackIsIncomplete_PreservesKnownFieldsAndAllowsBackfill(
-        string? audioUrl, int? duration)
+        string? url, int? duration)
     {
         await using var catalog = await mysql.CreateDatabaseAsync(SchemaVariant.NullablePlayback);
         await using var services = catalog.CreateServices(_clock);
@@ -34,29 +34,25 @@ public sealed class EpisodePersistenceTests(MySqlFixture mysql)
         var request = PodcastTestData.EpisodeEdit();
         var episode = request.ToEpisode(_clock);
         episode.SetCategory(new Category("Interviews"));
-        episode.UpdateMetadata(EpisodeSlug.Create("legacy").Value, audioUrl, duration);
+        episode.UpdateMetadata(EpisodeSlug.Create("legacy").Value, url);
         db.Episodes.Add(episode);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
         var edit = await service.UpdateAsync(episode.Id, request with
         {
-            Title = "Edited", AudioUrl = null, DurationSeconds = null
+            Title = "Edited"
         });
         edit.Value.Version.ShouldBe(2);
-        edit.Value.AudioUrl.ShouldBe(audioUrl);
-        edit.Value.DurationSeconds.ShouldBe(duration);
+        edit.Value.Url.ShouldBe(url);
         var page = (await service.GetPublicEpisodesAsync(new PublicEpisodePageRequest())).Value;
-        page.Items.Single().AudioUrl.ShouldBe(audioUrl);
-        page.Items.Single().DurationSeconds.ShouldBe(duration);
+        page.Items.Single().Url.ShouldBe(url);
 
         var filled = await service.UpdateAsync(episode.Id, request with
         {
-            Version = 2, AudioUrl = audioUrl is null ? request.AudioUrl : null,
-            DurationSeconds = duration is null ? request.DurationSeconds : null
+            Version = 2, Url = url is null ? request.Url : null
         });
-        filled.Value.AudioUrl.ShouldBe(audioUrl ?? request.AudioUrl);
-        filled.Value.DurationSeconds.ShouldBe(duration ?? request.DurationSeconds);
+        filled.Value.Url.ShouldBe(url ?? request.Url);
     }
 
     [Fact]
@@ -171,7 +167,7 @@ public sealed class EpisodePersistenceTests(MySqlFixture mysql)
 
         var request = PodcastTestData.EpisodeEdit(category.Id);
         var episode = request.ToEpisode(_clock);
-        episode.UpdateMetadata(EpisodeSlug.Create("episode-one").Value, request.AudioUrl, request.DurationSeconds);
+        episode.UpdateMetadata(EpisodeSlug.Create("episode-one").Value, request.Url);
         episode.ReplaceGuests([guest.Id], new Dictionary<int, bool> { [guest.Id] = false });
         db.Episodes.Add(episode);
         await db.SaveChangesAsync();

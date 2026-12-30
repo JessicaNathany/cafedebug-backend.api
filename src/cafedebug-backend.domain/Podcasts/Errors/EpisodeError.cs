@@ -28,9 +28,9 @@ public static class EpisodeError
         return InvalidSlug($"An episode already uses the slug '{slug}'. Choose a different slug.");
     }
 
-    public static Error InvalidAudioUrl()
+    public static Error InvalidUrl()
     {
-        return new Error(ErrorType.ValidationError, "A direct HTTP or HTTPS audio URL of at most 2000 characters is required.");
+        return new Error(ErrorType.ValidationError, "A direct HTTP or HTTPS URL of at most 2000 characters is required.");
     }
 
     public static Error InvalidDuration(string message)

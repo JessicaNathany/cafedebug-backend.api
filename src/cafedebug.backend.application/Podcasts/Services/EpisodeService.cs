@@ -1,10 +1,9 @@
+using cafedebug.backend.application.Common.Interfaces;
 using cafedebug.backend.application.Common.Mappings;
 using cafedebug.backend.application.Common.Pagination;
-using cafedebug.backend.application.Common.Validations;
 using cafedebug.backend.application.Podcasts.DTOs.Requests;
 using cafedebug.backend.application.Podcasts.DTOs.Responses;
 using cafedebug.backend.application.Podcasts.Interfaces.Episodes;
-using cafedebug.backend.application.Common.Interfaces;
 using cafedebug_backend.domain.Podcasts;
 using cafedebug_backend.domain.Podcasts.Errors;
 using cafedebug_backend.domain.Podcasts.Repositories;
@@ -56,10 +55,8 @@ public class EpisodeService(
         if (category is null)
             return Result.Failure<Episode>(CategoryError.NotFound(request.CategoryId));
 
-        if (request.AudioUrl is null)
-            return Result.Failure<Episode>(EpisodeError.InvalidAudioUrl());
-        if (request.DurationSeconds is null)
-            return Result.Failure<Episode>(EpisodeError.InvalidDuration("Duration must be greater than zero."));
+        if (request.Url is null)
+            return Result.Failure<Episode>(EpisodeError.InvalidUrl());
 
         var metadata = await ApplyMetadataAsync(episode, request);
         if (metadata.IsFailure)
@@ -116,6 +113,7 @@ public class EpisodeService(
             request.Status,
             request.Number,
             request.CategoryId,
+            request.IsEnglish,
             timeProvider);
 
         episode.SetCategory(category);
@@ -130,14 +128,6 @@ public class EpisodeService(
 
     private async Task<Result> ApplyMetadataAsync(Episode episode, EpisodeRequest request)
     {
-        var audioUrl = request.AudioUrl?.Trim() ?? episode.AudioUrl;
-        if (audioUrl is not null && !FluentValidationExtensions.IsValidHttpUrl(audioUrl))
-            return Result.Failure(EpisodeError.InvalidAudioUrl());
-
-        var duration = request.DurationSeconds ?? episode.DurationSeconds;
-        if (duration <= 0)
-            return Result.Failure(EpisodeError.InvalidDuration("Duration must be greater than zero."));
-
         var slug = request.Slug ?? episode.Slug;
         var canonicalSlug = slug.Length == 0 && request.Slug is null
             ? Result.Success(EpisodeSlug.FromTitle(request.Title, request.Number))
@@ -150,7 +140,7 @@ public class EpisodeService(
         if (slugValue != episode.Slug && await episodeRepository.AnyAsync(e => e.Slug == slugValue && e.Id != episode.Id))
             return Result.Failure(EpisodeError.DuplicateSlug(slugValue));
 
-        episode.UpdateMetadata(canonicalSlug.Value, audioUrl, duration);
+        episode.UpdateMetadata(canonicalSlug.Value, episode.Url);
         return Result.Success();
     }
 

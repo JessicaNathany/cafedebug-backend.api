@@ -19,8 +19,7 @@ public class EpisodeTestDataMock(IFixture fixture)
         var builder = fixture.Build<T>()
             .With(r => r.Status, EpisodeStatus.Published.Value)
             .Without(r => r.Slug)
-            .With(r => r.AudioUrl, "https://example.com/audio.mp3")
-            .With(r => r.DurationSeconds, 120)
+            .With(r => r.Url, "https://example.com/audio.mp3")
             .Without(r => r.GuestIds)
             .Without(r => r.ExtraFields);
 
@@ -40,7 +39,8 @@ public class EpisodeTestDataMock(IFixture fixture)
             DateTime.Now.AddHours(-3),
             EpisodeStatus.Published,
             fixture.Create<int>(),
-            categoryId);
+            categoryId,
+            false);
 
         episode.Id = episodeId;
 

@@ -162,10 +162,9 @@ public class EpisodeReadTests
     private Episode CreateEpisode(int number, EpisodeStatus status, DateTime publishedAt)
     {
         var episode = new Episode($"Episode {number}", "Description", "Summary", "https://example.com",
-            "https://example.com/image.jpg", [], publishedAt, status, number, 1, _clock);
+            "https://example.com/image.jpg", [], publishedAt, status, number, 1, false, _clock);
         episode.SetCategory(new Category("Interviews"));
-        episode.UpdateMetadata(EpisodeSlug.Create($"episode-{number}").Value, "https://example.com/audio.mp3",
-            120);
+        episode.UpdateMetadata(EpisodeSlug.Create($"episode-{number}").Value, "https://example.com/audio.mp3");
         episode.ReplaceGuests([1], new Dictionary<int, bool> { [1] = false });
         return episode;
     }

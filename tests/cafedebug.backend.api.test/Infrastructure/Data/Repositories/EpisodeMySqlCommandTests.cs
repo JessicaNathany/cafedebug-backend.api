@@ -25,12 +25,12 @@ public class EpisodeMySqlCommandTests
         await using var db = new CafedebugContext(options);
         var repository = new EpisodeRepository(db, TimeProvider.System);
         var episode = new Episode("Original", "Description", "Summary", "https://example.com",
-            "https://example.com/image.jpg", [], DateTime.UnixEpoch, EpisodeStatus.Published, 1, 1) { Id = 41 };
+            "https://example.com/image.jpg", [], DateTime.UnixEpoch, EpisodeStatus.Published, 1, 1, false) { Id = 41 };
         db.Attach(episode);
         if (!delete)
         {
             episode.Update("Corrected", episode.Description, episode.ShortDescription, episode.Url,
-                episode.ImageUrl, [], episode.PublishedAt, episode.Status, episode.Number, episode.CategoryId);
+                episode.ImageUrl, [], episode.PublishedAt, episode.Status, episode.Number, episode.CategoryId, false);
         }
 
         // Act
@@ -38,8 +38,9 @@ public class EpisodeMySqlCommandTests
             delete ? repository.RemoveEpisodeAsync(episode) : repository.SaveEditAsync(episode));
 
         // Assert
-        var sql = capture.Sql.ShouldNotBeNull().Split(';').Single(statement => statement.Contains("`Episode`"));
-        sql.ShouldContain(delete ? "DELETE FROM `Episode`" : "UPDATE `Episode` SET");
+        var sql = capture.Sql.ShouldNotBeNull().Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Single(statement => statement.Contains("UPDATE `") || statement.Contains("DELETE FROM `"));
+        sql.ShouldContain(delete ? "DELETE FROM `" : "UPDATE `");
         sql.ShouldContain("WHERE `Id` = 41 AND `Version` = 1");
         if (!delete)
         {

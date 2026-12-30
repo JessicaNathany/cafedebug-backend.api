@@ -63,6 +63,7 @@ public class EpisodeServiceTest : BaseTest
             EpisodeStatus.Published,
             1,
             1,
+            false,
             _timeProvider);
 
         // Act
@@ -102,8 +103,7 @@ public class EpisodeServiceTest : BaseTest
         var response = result.Value;
         response.Version.ShouldBe(1L);
         response.Slug.ShouldBe("cafe-debug-42");
-        response.DurationSeconds.ShouldBe(120);
-        response.AudioUrl.ShouldBe("https://example.com/audio.mp3");
+        response.Url.ShouldBe("https://example.com/audio.mp3");
         response.PublishedAt.ShouldBe(request.PublishedAt.ToUniversalTime());
         response.PublishedAt.Kind.ShouldBe(DateTimeKind.Utc);
         response.Title.ShouldBe(request.Title);
@@ -422,7 +422,8 @@ public class EpisodeServiceTest : BaseTest
             DateTime.UtcNow.AddHours(3),
             EpisodeStatus.Published,
             1,
-            category.Id);
+            category.Id,
+            false);
 
         episode.Id = episodeId;
         episode.SetCategory(category);
@@ -455,7 +456,8 @@ public class EpisodeServiceTest : BaseTest
             DateTime.Now.AddHours(-3),
             EpisodeStatus.Draft,
             1,
-            category.Id);
+            category.Id,
+            false);
 
         episode.Id = episodeId;
         episode.SetCategory(category);

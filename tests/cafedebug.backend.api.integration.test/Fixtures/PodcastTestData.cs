@@ -9,6 +9,6 @@ internal static class PodcastTestData
         Version = 1, Title = "Panel", CategoryId = categoryId, Description = "Panel description",
         ShortDescription = "Interview summary", Number = 10, Status = "published",
         PublishedAt = DateTime.UnixEpoch, Url = "https://example.com/episode", ImageUrl = "https://example.com/photo.jpg",
-        AudioUrl = "https://example.com/audio.mp3", DurationSeconds = 42
+        IsEnglish = false
     };
 }

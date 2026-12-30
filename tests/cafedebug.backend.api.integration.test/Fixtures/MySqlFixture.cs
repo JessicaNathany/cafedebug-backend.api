@@ -72,10 +72,6 @@ public sealed class MySqlFixture : IAsyncLifetime
             var alteration = variant switch
             {
                 SchemaVariant.Strict => null,
-                SchemaVariant.NullablePlayback => """
-                    ALTER TABLE Episode MODIFY AudioUrl VARCHAR(2000) NULL,
-                        MODIFY DurationSeconds INT NULL, ALGORITHM=COPY, LOCK=SHARED
-                    """,
                 SchemaVariant.LegacyGuestColumn => "ALTER TABLE Episode ADD GuestName VARCHAR(150) NULL",
                 SchemaVariant.MissingFullTextIndex => "ALTER TABLE Episode DROP INDEX ft_episode_title_description",
                 SchemaVariant.MissingVersionColumn => "ALTER TABLE Episode RENAME COLUMN Version TO LegacyVersion",

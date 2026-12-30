@@ -84,13 +84,9 @@ public class EpisodeModelBuilder : IEntityTypeConfiguration<Episode>
             .IsUnique()
             .HasDatabaseName("IX_Episode_Slug");
 
-        builder.Property(e => e.AudioUrl)
-            .IsRequired(false)
-            .HasColumnType("varchar(2000)");
-
-        builder.Property(e => e.DurationSeconds)
-            .IsRequired(false)
-            .HasColumnType("int");
+        builder.Property(e => e.IsEnglish)
+            .IsRequired()
+            .HasColumnType("tinyint(1)");
 
         builder.HasIndex(e => new { e.Status, e.PublishedAt, e.Number })
             .HasDatabaseName("IX_Episode_Status_PublishedAt_Number");
@@ -99,8 +95,5 @@ public class EpisodeModelBuilder : IEntityTypeConfiguration<Episode>
             .WithMany()
             .HasForeignKey(e => e.CategoryId)
             .OnDelete(DeleteBehavior.ClientSetNull);
-
-        builder.ToTable("Episode", table =>
-            table.HasCheckConstraint("CK_Episode_DurationSeconds_Positive", "DurationSeconds > 0"));
     }
 }

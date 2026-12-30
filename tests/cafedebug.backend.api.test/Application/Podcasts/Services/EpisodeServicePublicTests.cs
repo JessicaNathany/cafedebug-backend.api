@@ -104,11 +104,11 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
             EpisodeStatus.Published,
             142,
             1,
+            false,
             _timeProvider);
 
         episode.SetSlug(slug);
-        episode.SetDuration(3120);
-        episode.SetAudioUrl("https://media.example.com/episodes/142.mp3");
+        episode.SetEpisodeUrl("https://media.example.com/episodes/142.mp3");
         episode.SetCategory(category);
 
         var episodesList = new List<EpisodeWithGuests> { new(episode, [guest]) };
@@ -140,11 +140,11 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         item.Title.ShouldBe("Como passar numa entrevista técnica em 2026");
         item.ShortDescription.ShouldBe("Uma conversa sobre preparação e prática");
         item.PublishedAt.ShouldBe("2025-10-15");
-        item.DurationSeconds.ShouldBe(3120);
-        item.AudioUrl.ShouldBe("https://media.example.com/episodes/142.mp3");
+        item.Url.ShouldBe("https://media.example.com/episodes/142.mp3");
         item.ImageUrl.ShouldBe("https://media.example.com/episodes/142.jpg");
         item.Category.Key.ShouldBe("carreira");
         item.Category.Name.ShouldBe("Carreira");
+        item.IsEnglish.ShouldBeFalse();
         item.Guests.Count.ShouldBe(1);
         item.Guests.Single().Name.ShouldBe("Ana Silva");
         item.Guests.Single().ProfilePhotoUrl.ShouldBe("https://media.example.com/guests/ana.jpg");
@@ -169,9 +169,10 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
             EpisodeStatus.Published,
             142,
             1,
+            false,
             _timeProvider);
 
-        episode.UpdateMetadata(slug, "https://media.example.com/episodes/142.mp3", 3120);
+        episode.UpdateMetadata(slug, "https://media.example.com/episodes/142.mp3");
         episode.SetCategory(category);
 
         _episodeRepositoryMock
@@ -190,8 +191,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         result.Value.Title.ShouldBe("Como passar numa entrevista técnica em 2026");
         result.Value.Description.ShouldBe("Descrição completa do episódio");
         result.Value.ShortDescription.ShouldBe("Resumo");
-        result.Value.DurationSeconds.ShouldBe(3120);
-        result.Value.AudioUrl.ShouldBe("https://media.example.com/episodes/142.mp3");
+        result.Value.Url.ShouldBe("https://media.example.com/episodes/142.mp3");
         result.Value.ImageUrl.ShouldBe("https://media.example.com/episodes/142.jpg");
         result.Value.Category.Key.ShouldBe("carreira");
         result.Value.Guests.Count.ShouldBe(1);
@@ -235,7 +235,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         const string slug = "scheduled-episode";
         var publishedAt = _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(1);
         var episode = new Episode("Episode", "Description", "Summary", "https://example.com",
-            "https://example.com/image.jpg", null, publishedAt, EpisodeStatus.Scheduled, 1, 1, _timeProvider);
+            "https://example.com/image.jpg", null, publishedAt, EpisodeStatus.Scheduled, 1, 1, false, _timeProvider);
         episode.SetSlug(EpisodeSlug.Create(slug).Value);
 
         _episodeRepositoryMock
@@ -261,7 +261,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         const string slug = "concurrent-episode";
         var episode = new Episode("Episode", "Description", "Summary", "https://example.com",
             "https://example.com/image.jpg", null, _timeProvider.GetUtcNow().UtcDateTime,
-            EpisodeStatus.Published, 1, 1, _timeProvider);
+            EpisodeStatus.Published, 1, 1, false, _timeProvider);
         episode.SetSlug(EpisodeSlug.Create(slug).Value);
 
         using var firstCaller = new CancellationTokenSource();
@@ -306,7 +306,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         // Arrange
         var episode = new Episode("Episode", "Description", "Summary", "https://example.com",
             "https://example.com/image.jpg", null, _timeProvider.GetUtcNow().UtcDateTime,
-            EpisodeStatus.Published, 1, 1, _timeProvider);
+            EpisodeStatus.Published, 1, 1, false, _timeProvider);
 
         _episodeRepositoryMock
             .Setup(repo => repo.GetPublicByIdAsync(1, CancellationToken.None))
@@ -320,12 +320,8 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         result.Error.ShouldBe(EpisodeError.NotFound(1));
     }
 
-    [Theory]
-    [InlineData(null, 120)]
-    [InlineData("https://example.com/audio.mp3", null)]
-    [InlineData("invalid", 120)]
-    [InlineData("https://example.com/audio.mp3", 0)]
-    public async Task CreateAsync_WhenAudioMetadataIsInvalid_DoesNotSave(string? audioUrl, int? duration)
+    [Fact]
+    public async Task CreateAsync_WhenUrlIsMissing_DoesNotSave()
     {
         // Arrange
         var request = new EpisodeRequest
@@ -333,8 +329,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
             Title = "Episode",
             Status = "draft",
             CategoryId = 1,
-            AudioUrl = audioUrl,
-            DurationSeconds = duration
+            Url = null
         };
         _categoryRepositoryMock.Setup(repo => repo.GetByIdAsync(1)).ReturnsAsync(new Category("Podcasts"));
 
@@ -356,15 +351,13 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
             Title = "New Episode",
             Description = "Long description",
             ShortDescription = "Short description",
-            Url = "https://example.com/audio.mp3",
             ImageUrl = "https://example.com/image.jpg",
             PublishedAt = DateTime.UtcNow,
             Status = "published",
             Number = 1,
             CategoryId = 1,
             Slug = "new-episode",
-            AudioUrl = "https://example.com/direct.mp3",
-            DurationSeconds = 123,
+            Url = "https://example.com/direct.mp3",
             GuestIds = []
         };
 
@@ -378,8 +371,7 @@ public class EpisodeServicePublicTests : BaseTest, IDisposable
         // Assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.Slug.ShouldBe("new-episode");
-        result.Value.AudioUrl.ShouldBe("https://example.com/direct.mp3");
-        result.Value.DurationSeconds.ShouldBe(123);
+        result.Value.Url.ShouldBe("https://example.com/direct.mp3");
         result.Value.Guests.ShouldBeEmpty();
         (await _cacheService.GetAsync<string>("old-catalog")).ShouldBeNull();
     }

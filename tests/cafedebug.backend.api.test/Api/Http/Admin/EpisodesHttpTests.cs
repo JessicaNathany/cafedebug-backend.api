@@ -222,8 +222,7 @@ public class EpisodesHttpTests
         await using var app = await ApiContractTestApp.StartAsync(service.Object);
         using var client = app.CreateClient(authenticated: true);
         var body = EditBody();
-        body["audioUrl"] = "https://example.com/episode.mp3";
-        body["durationSeconds"] = 120;
+        body["url"] = "https://omny.fm/shows/caf-debug-seu-podcast-de-tecnologia/203-esteiras-ag-nticas-como-o-symbio-est-transformando-a-engenharia-de-software";
 
         // Act
         using var response = await client.PostAsJsonAsync(Route, body);

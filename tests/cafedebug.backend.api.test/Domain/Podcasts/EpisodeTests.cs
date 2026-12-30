@@ -35,35 +35,9 @@ public class EpisodeTests
             DateTime.UtcNow,
             EpisodeStatus.Published,
             1,
-            10
+            10,
+            false
         );
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    [InlineData(-100)]
-    public void SetDuration_WhenDurationIsZeroOrNegative_ThrowsArgumentOutOfRangeException(int duration)
-    {
-        // Arrange
-        var episode = CreateTestEpisode();
-
-        // Act & Assert
-        Should.Throw<ArgumentOutOfRangeException>(() => episode.SetDuration(duration));
-    }
-
-    [Fact]
-    public void SetDuration_WhenValidDurationProvided_SetsDurationAndUpdatesTimestamp()
-    {
-        // Arrange
-        var episode = CreateTestEpisode();
-
-        // Act
-        episode.SetDuration(3600);
-
-        // Assert
-        episode.DurationSeconds.ShouldBe(3600);
-        episode.UpdatedAt.ShouldNotBeNull();
     }
 
     [Fact]
@@ -92,16 +66,16 @@ public class EpisodeTests
     }
 
     [Fact]
-    public void SetAudioUrl_WhenAudioUrlProvided_SetsAudioUrlAndUpdatesTimestamp()
+    public void SetEpisodeUrl_WhenUrlProvided_SetsUrlAndUpdatesTimestamp()
     {
         // Arrange
         var episode = CreateTestEpisode();
 
         // Act
-        episode.SetAudioUrl("https://audio.cafedebug.com/ep1.mp3");
+        episode.SetEpisodeUrl("https://audio.cafedebug.com/ep1.mp3");
 
         // Assert
-        episode.AudioUrl.ShouldBe("https://audio.cafedebug.com/ep1.mp3");
+        episode.Url.ShouldBe("https://audio.cafedebug.com/ep1.mp3");
         episode.UpdatedAt.ShouldNotBeNull();
     }
 
@@ -113,12 +87,11 @@ public class EpisodeTests
         var slug = EpisodeSlug.Create("updated-slug").Value;
 
         // Act
-        episode.UpdateMetadata(slug, "https://audio.cafedebug.com/updated.mp3", 1800);
+        episode.UpdateMetadata(slug, "https://audio.cafedebug.com/updated.mp3");
 
         // Assert
         episode.Slug.ShouldBe("updated-slug");
-        episode.AudioUrl.ShouldBe("https://audio.cafedebug.com/updated.mp3");
-        episode.DurationSeconds.ShouldBe(1800);
+        episode.Url.ShouldBe("https://audio.cafedebug.com/updated.mp3");
         episode.UpdatedAt.ShouldNotBeNull();
     }
 
@@ -130,21 +103,7 @@ public class EpisodeTests
 
         // Act & Assert
         Should.Throw<ArgumentNullException>(() =>
-            episode.UpdateMetadata(null!, "https://audio.cafedebug.com/audio.mp3", 1800));
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-10)]
-    public void UpdateMetadata_WhenDurationIsZeroOrNegative_ThrowsArgumentOutOfRangeException(int duration)
-    {
-        // Arrange
-        var episode = CreateTestEpisode();
-        var slug = EpisodeSlug.Create("some-slug").Value;
-
-        // Act & Assert
-        Should.Throw<ArgumentOutOfRangeException>(() =>
-            episode.UpdateMetadata(slug, "https://audio.cafedebug.com/audio.mp3", duration));
+            episode.UpdateMetadata(null!, "https://audio.cafedebug.com/audio.mp3"));
     }
 
     [Fact]
@@ -156,7 +115,7 @@ public class EpisodeTests
         // Act
         var episode = new Episode(
             "Title", "Desc", "Short", "https://url", "https://img",
-            new List<string>(), unspecifiedTime, EpisodeStatus.Published, 1, 10);
+            new List<string>(), unspecifiedTime, EpisodeStatus.Published, 1, 10, false);
 
         // Assert
         episode.PublishedAt.Kind.ShouldBe(DateTimeKind.Utc);
@@ -172,7 +131,7 @@ public class EpisodeTests
         // Act
         var episode = new Episode(
             "Title", "Desc", "Short", "https://url", "https://img",
-            new List<string>(), localTime, EpisodeStatus.Published, 1, 10);
+            new List<string>(), localTime, EpisodeStatus.Published, 1, 10, false);
 
         // Assert
         episode.PublishedAt.Kind.ShouldBe(DateTimeKind.Utc);
@@ -188,7 +147,7 @@ public class EpisodeTests
 
         // Act
         episode.Update("New Title", "New Desc", "New Short", "https://new-url", "https://new-img",
-            new List<string>(), unspecifiedTime, EpisodeStatus.Published, 2, 10);
+            new List<string>(), unspecifiedTime, EpisodeStatus.Published, 2, 10, false);
 
         // Assert
         episode.PublishedAt.Kind.ShouldBe(DateTimeKind.Utc);

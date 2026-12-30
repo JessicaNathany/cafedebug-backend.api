@@ -14,9 +14,8 @@ public record EpisodeRequest
     public string Status { get; init; }
     public int Number { get; init; }
     public int CategoryId { get; init; }
+    public bool IsEnglish { get; init; }
     public string? Slug { get; init; }
-    public string? AudioUrl { get; init; }
-    public int? DurationSeconds { get; init; }
     public int[]? GuestIds { get; init; }
     [System.Text.Json.Serialization.JsonExtensionData]
     public Dictionary<string, System.Text.Json.JsonElement>? ExtraFields { get; init; }
@@ -34,6 +33,7 @@ public record EpisodeRequest
             Status,
             Number,
             CategoryId,
+            IsEnglish,
             timeProvider);
     }
 }

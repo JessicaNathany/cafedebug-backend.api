@@ -18,10 +18,10 @@ public sealed record PublicEpisodeItemResponse
     public int Number { get; init; }
     public string Title { get; init; } = string.Empty;
     public string ShortDescription { get; init; } = string.Empty;
+    public bool IsEnglish { get; init; }
     public string PublishedAt { get; init; } = string.Empty;
-    public int? DurationSeconds { get; init; }
-    public string? AudioUrl { get; init; }
     public string ImageUrl { get; init; } = string.Empty;
+    public string Url { get; init; } = string.Empty;
     public PublicCategoryResponse Category { get; init; } = null!;
     public IReadOnlyList<PublicGuestSummary> Guests { get; init; } = [];
 }
